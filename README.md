@@ -1,55 +1,67 @@
-# Saber
+<div align="center">
+  <img src="assets/logo.svg" alt="Saber logo" width="160" />
+  <h1>Saber</h1>
+  <p><strong>Deterministic scanners find it. Your model judges it. You merge the fix.</strong></p>
+  <p>An open-source security suite for your terminal, covering code, dependencies, containers, web apps, models, agent skills and more.</p>
+  <p>
+    <a href="https://github.com/nebulaa/saber/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nebulaa/saber/actions/workflows/ci.yml/badge.svg" /></a>
+    <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-f08c00" /></a>
+    <img alt="Node 24+" src="https://img.shields.io/badge/node-24%2B-fab005" />
+    <img alt="Status: 0.1, early" src="https://img.shields.io/badge/status-0.1%20early-d9480f" />
+  </p>
+  <p>
+    <a href="#quick-start"><strong>Quick start</strong></a> ·
+    <a href="#what-it-scans">Targets</a> ·
+    <a href="#how-it-works">How it works</a> ·
+    <a href="docs/BENCHMARK.md">Benchmark</a> ·
+    <a href="#agent-skill">Agent skill</a>
+  </p>
+  <img src="assets/dashboard.png" alt="Saber's dashboard listing findings from a demo app, each with a severity and a triage verdict" width="900" />
+</div>
 
-A command-line security suite. Pinned open-source scanners produce the findings; a model, if you ask it, triages them, looks for logic flaws and proposes fixes.
+## Why Saber
 
-**Version 0.1, early.** Only scan code and systems you own or are authorized to test.
+Scanners are thorough and noisy. Models read code well but are not repeatable. Saber keeps the two apart:
 
-## Requirements
+- **Same input, same plan.** Which tools run, at which pinned versions, is decided by code, never by a model.
+- **Silence is not safety.** Every scan ends with a coverage report. A tool that failed, timed out or was skipped is shown, and the exit code says so.
+- **The model is on a short lead.** It gets no tools. A dismissal only stands if the lines it cites exist, and nothing is ever deleted.
+- **Fixes are checked.** `saber fix` rescans, rolls back what it cannot confirm, and works in a separate clone, so your repository is never written to.
+- **Targets are treated as hostile.** Scanners run in containers, and a scanned project cannot configure or silence them.
 
-- Linux x86-64 (developed on WSL2 with Docker Desktop)
-- Node 24 or newer, Docker, git
-- For `triage`, `review` and model-written fixes: [OpenCode](https://opencode.ai) with a model connected
-- For pull requests: the GitHub CLI
-- Disk: several GB for images, about 4 GB more for the image vulnerability database
+## Quick start
 
-## Install
+You need Linux x86-64, Node 24+, Docker and git. Triage, review and model-written fixes also need [OpenCode](https://opencode.ai) with a model connected.
 
 ```sh
-git clone <this repository> saber && cd saber
-npm ci
-npm link                  # puts `saber` on your PATH
-saber tools pull
-saber doctor
+git clone https://github.com/nebulaa/saber && cd saber
+npm ci && npm link          # puts `saber` on your PATH
+saber tools pull            # pinned scanners and rules, several GB
+saber scan ./your-app
+saber triage                # the model judges each finding
+saber fix                   # fixes, committed in a separate clone
 ```
 
-## Use
+Then browse the results:
 
 ```sh
-saber plan ./app                  # what would run
-saber scan ./app
-saber findings
-saber triage                      # model judges findings
-saber review                      # model looks for logic flaws
-saber fix                         # fixes on a branch in a separate clone; your repository is untouched
-saber fix <id> --pr               # draft PR, after you type "yes"
-saber dashboard                   # needs: npm ci --prefix apps/dashboard
+npm ci --prefix apps/dashboard
+saber dashboard             # local only, read-only, token protected
 ```
 
-Exit codes: 0 clean, 1 error, 2 findings at or above `--fail-on`, 4 incomplete coverage. `saber help` lists options.
-
-Read the **Coverage** section of every scan. A tool shown as failed, partial or skipped means that area was not fully checked.
-
-## Targets
+## What it scans
 
 | Target | Command | Tools | State |
 |---|---|---|---|
-| Source directory | `saber scan ./app` | Opengrep, Bandit, Kingfisher, OSV-Scanner, Syft, Checkov, Hadolint, zizmor | tested |
-| Model files, agent skills, MCP config | (part of a source scan) | ModelAudit, SkillSpector | tested on samples |
+| Source code, secrets, dependencies, IaC, CI | `saber scan ./app` | Opengrep, Bandit, Kingfisher, OSV-Scanner, Syft, Checkov, Hadolint, zizmor | tested |
+| Model files, agent skills, MCP config | part of a source scan | ModelAudit, SkillSpector | tested on samples |
 | Container image | `saber scan image:alpine:3.20` | Grype, Syft, Kingfisher | tested on small images |
-| Web app and API | `saber scan https://… --scope scope.json` | Noir, ZAP, Nuclei, Schemathesis | tested on a sample app only |
-| LLM endpoint | `saber scan llm:https://…/v1 --scope scope.json` | garak (small probe set) | **experimental**: tested against a mock only |
-| Kubernetes | `saber scan k8s:<context>` | Kubescape | **experimental**: tested on a throwaway local cluster |
+| Web app and API | `saber scan https://… --scope scope.json` | Noir, ZAP, Nuclei, Schemathesis | tested on a sample app |
+| LLM endpoint | `saber scan llm:https://…/v1 --scope scope.json` | garak | **experimental**: mock only |
+| Kubernetes | `saber scan k8s:<context>` | Kubescape | **experimental**: local test cluster only |
 | Cloud account | `saber scan cloud:aws` | Prowler | **experimental**: never run with real credentials |
+
+> **Only scan code and systems you own or are authorized to test.**
 
 ### Testing a live system
 
@@ -64,18 +76,57 @@ Web and LLM targets need a scope file that you write, kept outside the scanned c
 }
 ```
 
-`intrusive: true` sends attacks. Use it only against systems where that is acceptable. Add `--source ./app` to discover endpoints from the code.
+`intrusive: true` sends attacks. Use it only where that is acceptable. Add `--source ./app` to discover endpoints from the code. LLM endpoints read `SABER_LLM_API_KEY` and, optionally, `SABER_LLM_MODEL`.
 
-LLM endpoints read `SABER_LLM_API_KEY` and optionally `SABER_LLM_MODEL`.
+## How it works
 
-## Known limits
+```mermaid
+flowchart LR
+  T[Target] --> P[Plan<br/>pinned and deterministic]
+  P --> S[Scanners<br/>in containers]
+  S --> M[Merge and rank]
+  M --> C[Findings + coverage]
+  C --> A[Triage and review<br/>optional model]
+  A --> F[Fix, rescan, draft PR]
+  C --> D[Local dashboard]
+```
 
-- A source scan skips git history, `node_modules` and virtualenvs. A skipped virtualenv makes the exit code 4 unless you pass `--skip-venv`.
-- Web scans do not log in, and each tool stops after 10 minutes.
-- The scope `rateLimit` is not applied to garak.
-- Kubernetes API servers on `127.0.0.1` (kind, k3d) and kubeconfigs that call a login plugin do not work.
-- Prowler runs only for user id 1000, and Azure only with service principal variables.
-- Test, example and vendored code is ranked "low", not hidden.
+## Commands
+
+| Command | Does |
+|---|---|
+| `saber plan <target>` | shows what would run |
+| `saber scan <target>` | runs the scanners |
+| `saber findings` | lists results |
+| `saber triage` | the model judges findings |
+| `saber review` | the model looks for logic flaws, such as missing authorization |
+| `saber fix [id…] [--pr]` | fixes findings; `--pr` opens a draft PR after you type `yes` |
+| `saber dashboard` | local web UI |
+| `saber doctor` | checks what can run here |
+
+Exit codes: `0` clean, `1` error, `2` findings at or above `--fail-on`, `4` incomplete coverage.
+
+## Accuracy
+
+Measured on held-out halves of the OWASP Benchmark, findings at medium and above, before any triage:
+
+| | Recall | False-positive rate |
+|---|---|---|
+| Java | 90% | 15% |
+| Python | 82% | 22% |
+
+These are public benchmarks, and models have likely seen them in training. Expect worse on your own code. Method and caveats are in [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Saber should not be your only security check.
+
+## Agent skill
+
+[`skills/saber/SKILL.md`](skills/saber/SKILL.md) lets your coding agent drive the CLI.
+
+```sh
+ln -s "$PWD/skills/saber" ~/.claude/skills/saber   # Claude Code, OpenCode
+ln -s "$PWD/skills/saber" ~/.agents/skills/saber   # Codex, OpenCode
+```
+
+Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 
 ## What leaves your machine
 
@@ -85,24 +136,19 @@ LLM endpoints read `SABER_LLM_API_KEY` and optionally `SABER_LLM_MODEL`.
 - `fix`: each file being fixed goes to your model in full. `--no-llm` avoids that.
 - Secret findings are not sent, and secrets are redacted on a best-effort basis. OpenCode keeps model sessions in its local database.
 
-## Safety
+## Known limits
 
-Scanned content is treated as hostile: scanners run in containers, scanner config and ignore comments in the target are not honoured, and the model has every tool denied. Model verdicts and fixes are opinions; check them. See `SECURITY.md` and `threat-model/`.
+- A source scan skips git history, `node_modules` and virtualenvs. A skipped virtualenv makes the exit code 4 unless you pass `--skip-venv`.
+- Web scans do not log in, and each tool stops after 10 minutes.
+- The scope `rateLimit` is not applied to garak.
+- Kubernetes API servers on `127.0.0.1` (kind, k3d) and kubeconfigs that call a login plugin do not work.
+- Prowler runs only for user id 1000, and Azure only with service principal variables.
+- Test, example and vendored code is ranked "low", not hidden.
+- Developed on WSL2 with Docker Desktop. The image vulnerability database takes about 4 GB.
 
-## Agent skill
+## Project
 
-`skills/saber/SKILL.md` lets an agent drive the CLI.
+- [Design](docs/ARCHITECTURE.md) · [Threat model](threat-model/) · [Launch checklist](docs/LAUNCH.md)
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Third-party tools](THIRD-PARTY.md)
 
-```sh
-ln -s "$PWD/skills/saber" ~/.claude/skills/saber   # Claude Code, OpenCode
-ln -s "$PWD/skills/saber" ~/.agents/skills/saber   # Codex, OpenCode
-```
-
-## More
-
-- Accuracy and its limits: `docs/BENCHMARK.md`
-- Design: `docs/ARCHITECTURE.md`
-- Third-party tools and licences: `THIRD-PARTY.md`
-- Development: `CONTRIBUTING.md`
-
-Apache-2.0.
+Licensed under [Apache-2.0](LICENSE).

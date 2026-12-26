@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saber">
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="70" y1="450" x2="440" y2="60">
+      <stop offset="0" stop-color="#d9480f"/>
+      <stop offset="0.45" stop-color="#f08c00"/>
+      <stop offset="0.75" stop-color="#fab005"/>
+      <stop offset="1" stop-color="#ffd43b"/>
+    </linearGradient>
+  </defs>
+  <!-- hexagon: the boundary the blade guards -->
+  <path d="M256 24 457 140v232L256 488 55 372V140Z" fill="none" stroke="url(#gold)" stroke-width="22" stroke-linejoin="round"/>
+  <g transform="translate(256 256) scale(0.8) translate(-250 -266)">
+  <!-- curved blade, tip at top right -->
+  <path d="M388 108C372 226 298 314 190 358L166 316C262 270 322 196 388 108Z" fill="url(#gold)"/>
+  <!-- guard -->
+  <path d="M132 290 214 404" stroke="url(#gold)" stroke-width="28" stroke-linecap="round" fill="none"/>
+  <!-- grip and pommel -->
+  <path d="M164 358 128 390" stroke="url(#gold)" stroke-width="34" stroke-linecap="round" fill="none"/>
+  <circle cx="115" cy="402" r="22" fill="url(#gold)"/>
+  </g>
+</svg>

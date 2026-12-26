@@ -117,9 +117,9 @@ function lastRun() {
 
 async function main(): Promise<number> {
   const [command, arg] = positionals;
-  if (opt.help || !command) {
+  if (opt.help || !command || command === "help") {
     out(USAGE);
-    return opt.help ? 0 : 1;
+    return command || opt.help ? 0 : 1;
   }
   switch (command) {
     case "plan": {
