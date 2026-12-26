@@ -229,6 +229,7 @@ saber triage <id>
 saber fix <id...> [--pr]
 saber report --format sarif|html|ocsf|cyclonedx
 saber dashboard
+saber mcp --target <t>|--all    # read-only results for other apps
 saber tools list|update|verify
 saber doctor                     # what can and cannot run on this machine
 saber skill install --agent claude|codex|opencode
@@ -238,7 +239,11 @@ saber skill install --agent claude|codex|opencode
 
 ## 9. Skills
 
-`saber-scan`, `saber-triage`, `saber-fix`, `saber-threat-model` (wraps grill-threat-model). Each is a `SKILL.md` that drives the CLI, so the logic lives in one place. Skills do not pre-approve intrusive commands. A stdio-only MCP server can follow later; it cannot change scope.
+`saber-scan`, `saber-triage`, `saber-fix`, `saber-threat-model` (wraps grill-threat-model). Each is a `SKILL.md` that drives the CLI, so the logic lives in one place. Skills do not pre-approve intrusive commands.
+
+### 9.1 MCP server
+
+Built. `saber mcp` serves stored results over stdio only, so there is no listener to authenticate. It opens the database read-only, has no tool that scans, fixes or writes, so it cannot change scope, and shows only targets named with `--target` unless given `--all`. It is written against the protocol directly, to keep the CLI free of runtime dependencies, and supports both the per-request revision (2026-07-28) and the `initialize` ones. See `MCP.md`.
 
 ## 10. Dashboard
 

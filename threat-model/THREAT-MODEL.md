@@ -56,13 +56,14 @@
 | [TM-011](./threats/TM-011-parser-and-resource-abuse.md) | Hostile input crashes or exhausts scanners and parsers | Medium | Denial of service | Unset (mitigate recommended) | partially-mitigated |
 | [TM-012](./threats/TM-012-no-audit-trail.md) | No reliable record of what was tested and approved | Medium | Repudiation | Unset (mitigate recommended) | partially-mitigated |
 | [TM-013](./threats/TM-013-saber-project-supply-chain.md) | Saber's own repo or release is compromised | Critical | Tampering | Unset (mitigate recommended) | non-mitigated |
+| [TM-014](./threats/TM-014-mcp-results-exposure.md) | A connected app is steered by findings or reads more than intended | High | Information disclosure | Unset (mitigate recommended) | partially-mitigated |
 
 ## Summary
 
 | Severity | Total | Non-mitigated | Partial | Full | Response open |
 |---|---|---|---|---|---|
 | Critical | 5 | 2 | 3 | 0 | 0 |
-| High | 6 | 3 | 3 | 0 | 0 |
+| High | 7 | 3 | 4 | 0 | 0 |
 | Medium | 2 | 0 | 2 | 0 | 0 |
 | Low | 0 | 0 | 0 | 0 | 0 |
 | Informational | 0 | 0 | 0 | 0 | 0 |

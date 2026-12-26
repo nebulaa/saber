@@ -17,6 +17,7 @@ Saber runs pinned open-source scanners and reports what they found and what they
    - `saber triage` judges findings. `saber review` looks for logic flaws. Both send source code to a model.
    - `saber fix [finding-id…]` commits fixes on a branch in a separate clone and leaves the repository unchanged. Show the diff, ask the user to review it, and give them the printed `git fetch` command.
    - `saber dashboard` opens the local web UI.
+   - `saber mcp` serves results to another app; setup is in `docs/MCP.md` of the Saber repo. Let the user choose what to share; do not pick `--all` for them.
 
 `triage`, `review` and the model part of `fix` need the `opencode` CLI.
 

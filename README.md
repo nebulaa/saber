@@ -102,6 +102,7 @@ flowchart LR
 | `saber review` | the model looks for logic flaws, such as missing authorization |
 | `saber fix [id…] [--pr]` | fixes findings; `--pr` opens a draft PR after you type `yes` |
 | `saber dashboard` | local web UI |
+| `saber mcp` | serves results to other apps over [MCP](docs/MCP.md), read-only |
 | `saber doctor` | checks what can run here |
 
 Exit codes: `0` clean, `1` error, `2` findings at or above `--fail-on`, `4` incomplete coverage.
@@ -116,6 +117,16 @@ Measured on held-out halves of the OWASP Benchmark, findings at medium and above
 | Python | 82% | 22% |
 
 These are public benchmarks, and models have likely seen them in training. Expect worse on your own code. Method and caveats are in [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Saber should not be your only security check.
+
+## Use the results in other apps
+
+`saber mcp` is a local [MCP](https://modelcontextprotocol.io) server, so a coding agent or chat app can ask about your findings and coverage. It is read-only, runs over stdio with no open port, and shares only the targets you name.
+
+```sh
+claude mcp add saber -- saber mcp --target "$PWD"
+```
+
+The app sends what it reads to its model. Setup for other apps and the security limits are in [`docs/MCP.md`](docs/MCP.md).
 
 ## Agent skill
 
@@ -134,6 +145,7 @@ Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 - `triage`: code around each finding, and functions it calls, go to your model.
 - `review`: source files that handle input or access control go to your model, up to `--limit` chunks.
 - `fix`: each file being fixed goes to your model in full. `--no-llm` avoids that.
+- `mcp`: Saber sends nothing, but the app you connect usually sends what it reads to its model.
 - Secret findings are not sent, and secrets are redacted on a best-effort basis. OpenCode keeps model sessions in its local database.
 
 ## Known limits
@@ -148,7 +160,7 @@ Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 
 ## Project
 
-- [Design](docs/ARCHITECTURE.md) · [Threat model](threat-model/) · [Launch checklist](docs/LAUNCH.md)
+- [Design](docs/ARCHITECTURE.md) · [MCP server](docs/MCP.md) · [Threat model](threat-model/) · [Launch checklist](docs/LAUNCH.md)
 - [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Third-party tools](THIRD-PARTY.md)
 
 Licensed under [Apache-2.0](LICENSE).

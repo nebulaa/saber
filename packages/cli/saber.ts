@@ -15,6 +15,8 @@ import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
 import { prepare, scan } from "../core/scan.ts";
 import { openStore } from "../core/store.ts";
 import { SEVERITIES, type Finding, type Severity, type ToolRun } from "../core/types.ts";
+import { serve } from "../mcp/server.ts";
+import { targetFilter } from "../mcp/data.ts";
 import { TOOLS } from "../tools/index.ts";
 
 const USAGE = `saber plan <target>              show what would run
@@ -27,6 +29,7 @@ saber review [--run N]           have the model look for logic flaws (sends sour
 saber findings [--run N]         list findings
 saber fix [id...] [--pr]         fix findings on a new branch; --pr opens a draft PR
 saber dashboard                  local web UI for results (read-only)
+saber mcp --target <t> | --all   serve results to other apps over MCP (stdio, read-only)
 saber tools pull                 download pinned scanners and rules
 saber doctor                     check what can run here
 
@@ -39,6 +42,8 @@ saber doctor                     check what can run here
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
   --no-llm               fix only what needs no model
   --port <n>             dashboard port (default: 4411)
+  --target <t>           mcp: a directory or target whose results are shared; repeatable
+  --all                  mcp: share the results of every target
   --model <id>           OpenCode model (default: claude-agent/sonnet)
   --json                 machine-readable output
 
@@ -60,6 +65,8 @@ const { values: opt, positionals } = parseArgs({
     port: { type: "string", default: "4411" },
     "no-llm": { type: "boolean", default: false },
     "skip-venv": { type: "boolean", default: false },
+    target: { type: "string", multiple: true },
+    all: { type: "boolean", default: false },
     help: { type: "boolean", default: false },
   },
 });
@@ -213,6 +220,15 @@ async function main(): Promise<number> {
       const port = Number(opt.port);
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be between 1 and 65535");
       return dashboard(port);
+    }
+    case "mcp": {
+      // No default: whoever connects an app decides what it can read.
+      if (opt.all === !!opt.target) throw new Error("say what to share: --target <dir or target> (repeatable), or --all");
+      const allowed = opt.all ? "all" : targetFilter(opt.target!);
+      const say = (s: string) => log(`saber mcp: ${one(s)}`);
+      say(`read-only, over stdio; sharing ${allowed === "all" ? "every target" : [...allowed].join(", ")}`);
+      await serve(process.stdin, process.stdout, allowed, say);
+      return 0;
     }
     case "tools": {
       if (arg !== "pull") throw new Error("usage: saber tools pull");
