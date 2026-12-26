@@ -10,7 +10,7 @@ import { isLoopback } from "./target.ts";
 import type { Target } from "./types.ts";
 
 /** Returns a function that removes the relay. */
-export function startRelay(target: Target, lock: Lock): () => void {
+export async function startRelay(target: Target, lock: Lock): Promise<() => void> {
   const none = () => {};
   if ((target.kind !== "web" && target.kind !== "llm") || !isLoopback(target.ref)) return none;
   const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -24,12 +24,20 @@ export function startRelay(target: Target, lock: Lock): () => void {
   const image = lock.images.relay;
   if (imageProblem(image)) return none;
   const name = `saber-relay-${randomUUID().slice(0, 8)}`;
-  // If something in the VM already holds the port, socat exits and the target is reached directly.
+  // A container that publishes the port is the target itself and is already reachable.
+  if (docker("ps", "-q", "--filter", `publish=${port}`)) return none;
   docker(
     "run", "-d", "--rm", "--name", name, "--pull", "never", "--network", "host",
     "--cap-drop", "ALL", "--cap-add", "NET_BIND_SERVICE", "--security-opt", "no-new-privileges", "--read-only",
     image, `TCP-LISTEN:${port},bind=127.0.0.1,fork,reuseaddr`, `TCP:host.docker.internal:${port}`,
   );
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  let running = false;
+  try {
+    running = docker("inspect", "-f", "{{.State.Running}}", name) === "true";
+  } catch {} // Exited and removed.
+  // Otherwise the scanners would test whatever else holds that port in the VM.
+  if (!running) throw new Error(`cannot relay to port ${port}: something else in the Docker VM is using it`);
   return () => {
     try {
       docker("rm", "-f", name);

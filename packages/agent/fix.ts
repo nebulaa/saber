@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { compareVersions, groupDependencies } from "../core/group.ts";
-import type { Finding } from "../core/types.ts";
+import type { Finding, ToolRun } from "../core/types.ts";
 import type { LlmBackend } from "./backend.ts";
 
 export interface Edit {
@@ -20,6 +20,7 @@ export function applyEdits(text: string, edits: Edit[]): string {
   let out = text;
   for (const e of edits) {
     if (typeof e?.old !== "string" || typeof e?.new !== "string" || !e.old || e.old === e.new) throw new Error("malformed edit");
+    if (/[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(e.new.replace(/\r\n/g, "\n"))) throw new Error("an edit contains control characters");
     const first = out.indexOf(e.old);
     if (first < 0 || out.indexOf(e.old, first + 1) >= 0) throw new Error("an edit does not match exactly one place");
     out = out.slice(0, first) + e.new + out.slice(first + e.old.length);
@@ -106,4 +107,16 @@ export function compareScans(before: Finding[], after: Finding[], targeted: Find
     return list.filter((f) => !still.has(f.fingerprint)).slice(0, Math.max(0, gone));
   });
   return { fixed, introduced };
+}
+
+/**
+ * A finding is only gone if every tool that reported it looked again. "partial" is
+ * accepted when it is partial in exactly the same way as before.
+ */
+export function confirmable(f: Finding, before: ToolRun[], after: ToolRun[]): boolean {
+  return f.tools.every((id) => {
+    const now = after.find((t) => t.tool === id);
+    const was = before.find((t) => t.tool === id);
+    return now?.status === "ran" || (now?.status === "partial" && now.problems !== undefined && now.problems === was?.problems);
+  });
 }

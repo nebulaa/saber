@@ -42,6 +42,8 @@ export function detect(root: string, files: string[]): Fingerprint & { unlocked:
 
 /** Kubernetes and CloudFormation have no distinctive file name. */
 function looksLikeIac(path: string): boolean {
-  const head = readFileSync(path, "utf8").slice(0, 4000);
-  return (/^apiVersion:/m.test(head) && /^kind:/m.test(head)) || head.includes("AWSTemplateFormatVersion");
+  // The whole file (walk() caps its size): a long leading comment must not hide a manifest.
+  const text = readFileSync(path, "utf8");
+  const has = (key: string) => new RegExp(`^["']?${key}["']?\\s*:|[{,]\\s*"${key}"\\s*:`, "m").test(text);
+  return (has("apiVersion") && has("kind")) || text.includes("AWSTemplateFormatVersion");
 }

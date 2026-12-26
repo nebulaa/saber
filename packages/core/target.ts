@@ -22,7 +22,9 @@ export function parseTarget(input: string, options: { source?: string; scope?: s
 
 export function loadScope(path: string, scannedDir?: string): Scope {
   const real = realpathSync(path);
-  const inside = scannedDir && !relative(scannedDir, real).startsWith("..") && !isAbsolute(relative(scannedDir, real));
+  const rel = scannedDir ? relative(scannedDir, real) : "..";
+  // `..scope.json` is a file name inside the directory, not a way out of it.
+  const inside = !(rel === ".." || rel.startsWith("../") || isAbsolute(rel));
   // A scanned project must never be able to authorize testing.
   if (inside) throw new Error("the scope file must not be inside the scanned directory");
   const s = JSON.parse(readFileSync(real, "utf8"));

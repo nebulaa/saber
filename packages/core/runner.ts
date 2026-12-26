@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assetPath, assetProblem, home, imageProblem, type Lock } from "./lock.ts";
@@ -59,7 +59,7 @@ export async function runTool(
 ): Promise<{ run: ToolRun; findings: RawFinding[] }> {
   const started = Date.now();
   const done = (status: ToolRun["status"], detail?: string, findings: RawFinding[] = []) => ({
-    run: { tool: t.id, domain: t.domain, status, detail, findings: findings.length, ms: Date.now() - started },
+    run: { tool: t.id, domain: t.domain, status, detail, findings: findings.length, ms: Date.now() - started } as ToolRun,
     findings,
   });
   if (step.action !== "run") return done(step.action === "skip" ? "skipped" : "not-applicable", step.reason);
@@ -82,7 +82,9 @@ export async function runTool(
   if (!existsSync(file) || statSync(file).size > MAX_OUTPUT) return done("failed", `no usable output (exit ${res.code})`);
   try {
     const parsed = t.parse(readFileSync(file, "utf8"), res.code);
-    return done(parsed.problems.length ? "partial" : "ran", parsed.problems.join("; ").slice(0, 300) || undefined, parsed.findings);
+    const result = done(parsed.problems.length ? "partial" : "ran", parsed.problems.join("; ").slice(0, 300) || undefined, parsed.findings);
+    if (parsed.problems.length) result.run.problems = createHash("sha256").update(JSON.stringify([...parsed.problems].sort())).digest("hex");
+    return result;
   } catch (e) {
     return done("failed", `could not parse output: ${(e as Error).message}`);
   }

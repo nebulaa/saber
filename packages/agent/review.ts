@@ -5,9 +5,9 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { RawFinding, Severity } from "../core/types.ts";
+import type { Finding, RawFinding, Severity } from "../core/types.ts";
 import type { LlmBackend } from "./backend.ts";
-import { redact } from "./context.ts";
+import { redact, secretLines } from "./context.ts";
 
 const SOURCE = /\.(py|js|mjs|cjs|ts|java|go|cs|scala|php|rb)$/;
 const NOT_APP = /(^|\/)(test|tests|spec|__tests__|vendor|dist|build|static|codefixes|migrations)\/|\.(test|spec|min)\.|\.d\.ts$/;
@@ -23,7 +23,7 @@ export interface Chunk {
 }
 
 /** Most exposed files first, so a limit drops the least interesting ones. */
-export function selectChunks(root: string, files: string[]): Chunk[] {
+export function selectChunks(root: string, files: string[], findings: Finding[] = []): Chunk[] {
   return files
     .filter((f) => SOURCE.test(f) && !NOT_APP.test(f))
     .map((path) => {
@@ -33,7 +33,7 @@ export function selectChunks(root: string, files: string[]): Chunk[] {
     .filter((f) => f.weight > 0)
     .sort((a, b) => b.weight - a.weight || a.path.localeCompare(b.path))
     .flatMap(({ path, text }) => {
-      const lines = redact(text.split("\n"), new Set());
+      const lines = redact(text.split("\n"), secretLines(findings, path));
       return Array.from({ length: Math.ceil(lines.length / CHUNK) }, (_, i) => ({ path, start: i * CHUNK + 1, lines: lines.slice(i * CHUNK, (i + 1) * CHUNK) }));
     });
 }

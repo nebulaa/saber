@@ -2,8 +2,17 @@ import type { Category, ParseResult, RawFinding, Severity } from "../core/types.
 
 const LEVEL: Record<string, Severity> = { error: "high", warning: "medium", note: "low", none: "info" };
 
-/** Path inside the container to a path relative to the scanned root. */
-export const relative = (uri: string) => decodeURIComponent(uri).replace(/^file:\/\//, "").replace(/^\/?src\//, "").replace(/^\.\//, "");
+/** Path inside the container to a path relative to the scanned root. File names are taken literally. */
+export const relative = (path: string) => path.replace(/^file:\/\//, "").replace(/^\/?src\//, "").replace(/^\.\//, "");
+
+/** SARIF locations are URIs, so those alone are percent-encoded. */
+const fromUri = (uri: string) => {
+  try {
+    return relative(decodeURIComponent(uri));
+  } catch {
+    return relative(uri);
+  }
+};
 
 export function parseSarif(
   raw: string,
@@ -32,11 +41,11 @@ export function parseSarif(
         title: String(r.message?.text ?? r.ruleId).split("\n").join(" ").slice(0, 200),
         severity: severity(r, rule),
         cwe,
-        path: relative(loc.artifactLocation.uri),
+        path: fromUri(loc.artifactLocation.uri),
         line: loc.region?.startLine,
         endLine: loc.region?.endLine,
       });
     }
   }
-  return { findings, problems: [...new Set(problems)].slice(0, 5) };
+  return { findings, problems: [...new Set(problems)] };
 }

@@ -31,6 +31,7 @@ saber tools pull                 download pinned scanners and rules
 saber doctor                     check what can run here
 
   --offline              skip tools that need the network
+  --skip-venv            do not report skipped virtualenvs as incomplete coverage
   --scope <file>         JSON scope file authorizing tests of a live target
   --source <dir>         source of a web target, to discover its endpoints
   --severity <level>     show this level and above (default: low)
@@ -58,6 +59,7 @@ const { values: opt, positionals } = parseArgs({
     pr: { type: "boolean", default: false },
     port: { type: "string", default: "4411" },
     "no-llm": { type: "boolean", default: false },
+    "skip-venv": { type: "boolean", default: false },
     help: { type: "boolean", default: false },
   },
 });
@@ -67,8 +69,14 @@ function level(name: string): Severity {
   return name as Severity;
 }
 
-/** Findings and messages come from the target: strip terminal control sequences. */
-const clean = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+/**
+ * Findings, messages and diffs come from the target. Control characters are shown as
+ * escapes, never dropped: a removed carriage return can turn live code into a comment.
+ */
+const clean = (s: string) =>
+  s.replace(/\r\n/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+/** A file name or message with a newline must not be able to draw fake output. */
+const one = (s: string) => s.replace(/[\r\n\t\u2028\u2029]+/g, " ");
 const out = (s = "") => console.log(clean(s));
 const log = (s: string) => console.error(clean(s));
 
@@ -76,8 +84,8 @@ const incomplete = (tools: ToolRun[]) => tools.some((t) => ["failed", "partial",
 
 function printCoverage(tools: ToolRun[], uncovered: string[]) {
   out("\nCoverage");
-  for (const t of tools) out(`  ${t.status.padEnd(14)} ${t.tool.padEnd(12)} ${t.status === "ran" ? `${t.findings} result(s)` : (t.detail ?? "")}`);
-  for (const u of uncovered) out(`  not covered    ${u}`);
+  for (const t of tools) out(`  ${t.status.padEnd(14)} ${t.tool.padEnd(12)} ${t.status === "ran" ? `${t.findings} result(s)` : one(t.detail ?? "")}`);
+  for (const u of uncovered) out(`  not covered    ${one(u)}`);
 }
 
 function printFindings(runId: number, findings: Finding[]) {
@@ -86,14 +94,14 @@ function printFindings(runId: number, findings: Finding[]) {
   const shown = findings.filter((f) => rank(f.severity) <= min);
   for (const f of shown.filter((f) => f.category !== "dependency")) {
     const v = store.verdict(runId, f.fingerprint);
-    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${f.path}${f.line ? `:${f.line}` : ""}${f.context ? `  (${f.context})` : ""}`);
-    out(`         ${f.title.slice(0, 110)}  [${f.tools.join("+")}]`);
-    if (v) out(`         => ${v.verdict}${v.override ? ` (${v.override})` : ""}${v.reasoning ? `: ${v.reasoning}` : ""}`);
+    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${one(f.path)}${f.line ? `:${f.line}` : ""}${f.context ? `  (${f.context})` : ""}`);
+    out(`         ${one(f.title).slice(0, 110)}  [${f.tools.join("+")}]`);
+    if (v) out(`         => ${v.verdict}${v.override ? ` (${v.override})` : ""}${v.reasoning ? `: ${one(v.reasoning)}` : ""}`);
   }
   const groups = groupDependencies(shown);
   for (const g of groups) {
-    out(`${g.severity.toUpperCase().padEnd(9)}${g.name} ${g.version}  ${g.path}${g.context ? `  (${g.context})` : ""}`);
-    out(`         ${g.count} advisor${g.count === 1 ? "y" : "ies"}, e.g. ${g.example}${g.fixed ? `; upgrade to ${g.fixed} or later` : "; no fixed version listed"}`);
+    out(`${g.severity.toUpperCase().padEnd(9)}${one(g.name)} ${one(g.version)}  ${one(g.path)}${g.context ? `  (${g.context})` : ""}`);
+    out(`         ${g.count} advisor${g.count === 1 ? "y" : "ies"}, e.g. ${one(g.example)}${g.fixed ? `; upgrade to ${one(g.fixed)} or later` : "; no fixed version listed"}`);
   }
   const hidden = findings.length - shown.length;
   const deps = shown.filter((f) => f.category === "dependency").length;
@@ -121,7 +129,7 @@ async function main(): Promise<number> {
       else {
         out(`${target.kind}: ${target.ref}${target.dir && target.kind === "source" ? `\n${fingerprint.files} files; languages: ${fingerprint.languages.join(", ") || "none"}` : ""}\nplan ${plan.hash}\n`);
         for (const s of plan.steps) out(`  ${s.action.padEnd(15)}${s.tool.padEnd(13)}${s.reason ?? ""}`);
-        for (const u of plan.uncovered) out(`  not covered    ${u}`);
+        for (const u of plan.uncovered) out(`  not covered    ${one(u)}`);
         for (const t of TOOLS) if (t.sends && plan.steps.find((s) => s.tool === t.id)?.action === "run") out(`\n${t.id} sends ${t.sends}`);
       }
       return 0;
@@ -136,7 +144,8 @@ async function main(): Promise<number> {
         printCoverage(run.tools, run.plan.uncovered);
         out(`\nrun ${run.id}, plan ${run.plan.hash}`);
       }
-      if (incomplete(run.tools)) return 4;
+      // A pyvenv.cfg is enough to make any folder look like a virtualenv, so skipping one needs saying.
+      if (incomplete(run.tools) || result.oversized || (result.virtualenvs && !opt["skip-venv"])) return 4;
       return result.findings.some((f) => f.category !== "suppression" && rank(f.severity) <= threshold) ? 2 : 0;
     }
     case "findings": {
@@ -165,10 +174,10 @@ async function main(): Promise<number> {
             const { verdict, cached } = await triageFinding(backend, run.target, files, f, findings, store.cachedVerdict(run.target, f.fingerprint));
             store.saveVerdict(run.id, run.target, f.fingerprint, verdict);
             done++;
-            log(`${verdict.verdict.padEnd(15)}${f.path}:${f.line}${cached ? " (cached)" : ""}`);
+            log(`${verdict.verdict.padEnd(15)}${one(f.path)}:${f.line}${cached ? " (cached)" : ""}`);
           } catch (e) {
             failed++;
-            log(`triage failed     ${f.path}:${f.line}: ${(e as Error).message}`);
+            log(`triage failed     ${one(f.path)}:${f.line}: ${(e as Error).message}`);
           }
         }
       };
@@ -180,10 +189,10 @@ async function main(): Promise<number> {
       const { run, findings, store } = lastRun();
       const limit = Number(opt.limit);
       if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
-      const chunks = selectChunks(run.target, walk(run.target).files);
+      const chunks = selectChunks(run.target, walk(run.target).files, findings);
       const backend = opencodeBackend(opt.model);
       log(`Sending ${Math.min(limit, chunks.length)} of ${chunks.length} source chunk(s) to ${backend.model}.`);
-      const r = await review(backend, chunks.slice(0, limit), log);
+      const r = await review(backend, chunks.slice(0, limit), (s) => log(one(s)));
       const found = merge([{ tool: "ai-review", domain: "code", findings: r.findings }], (path, line) => readFileSync(join(run.target, path), "utf8").split("\n")[line - 1] ?? "");
       // Where a scanner already reported the same weakness on the same line, keep the scanner's.
       const known = new Set(findings.map((f) => `${f.path}|${f.line}|${f.cwe}`));
@@ -196,7 +205,7 @@ async function main(): Promise<number> {
       const limit = Number(opt.limit);
       if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
       return fix(TOOLS, run, findings, {
-        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, log, out,
+        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, log: (s) => log(one(s)), out,
         backend: opt["no-llm"] ? undefined : opencodeBackend(opt.model),
       });
     }

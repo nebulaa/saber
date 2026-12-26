@@ -112,6 +112,8 @@ export interface ToolAdapter {
 export type ToolStatus = "ran" | "partial" | "failed" | "skipped" | "not-applicable";
 
 export interface ToolRun {
+  /** Digest of every problem behind a `partial`; `detail` is truncated. */
+  problems?: string;
   tool: string;
   domain: Domain;
   status: ToolStatus;

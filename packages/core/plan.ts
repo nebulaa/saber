@@ -37,6 +37,8 @@ export function makePlan(tools: ToolAdapter[], ctx: ToolContext & { fingerprint:
     uncovered.push("running systems (web, image, cloud, LLM) are separate targets and are not covered by a source scan");
   }
   if (kind === "k8s") uncovered.push("node and control-plane host settings (need the Kubescape operator or kube-bench)");
+  if (kind === "source" && fp.manifests.some((m) => /(^|\/)pom\.xml$/.test(m)))
+    uncovered.push("indirect dependencies are not resolved in projects with a pom.xml (resolving would contact URLs it names)");
   if (kind === "web") uncovered.push("pages behind a login are only tested if the tool can reach them without one");
 
   const stable = JSON.stringify({

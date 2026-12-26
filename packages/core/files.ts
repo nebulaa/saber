@@ -1,9 +1,10 @@
-import { copyFileSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { MODEL } from "./detect.ts";
 import type { RawFinding } from "./types.ts";
 
-export const EXCLUDED_DIRS = new Set([".git", "node_modules", ".venv", "venv", "__pycache__"]);
+export const EXCLUDED_DIRS = new Set([".git", "node_modules", "__pycache__"]);
+const VENV = new Set([".venv", "venv"]);
 
 /** Config files a target could use to silence a scanner or change what it loads. */
 const SCANNER_CONFIG =
@@ -22,7 +23,8 @@ export function walk(root: string): { files: string[]; skipped: string[] } {
     for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
       const path = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (!EXCLUDED_DIRS.has(e.name)) visit(path);
+        if (VENV.has(e.name) && existsSync(join(root, path, "pyvenv.cfg"))) skipped.push(`${path} (virtualenv)`);
+        else if (!EXCLUDED_DIRS.has(e.name)) visit(path);
       } else if (!e.isFile()) {
         skipped.push(`${path} (not a regular file)`);
       } else if (lstatSync(join(root, path)).size > (MODEL.test(path) ? MAX_MODEL : MAX_FILE)) {

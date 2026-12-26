@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { bumpRequirements, compareScans, pinActions, proposeFix } from "../agent/fix.ts";
+import { redact, secretLines } from "../agent/context.ts";
+import { bumpRequirements, compareScans, confirmable, pinActions, proposeFix } from "../agent/fix.ts";
 import type { LlmBackend } from "../agent/backend.ts";
+import { walk } from "../core/files.ts";
 import { rank } from "../core/findings.ts";
 import { home } from "../core/lock.ts";
 import { scan } from "../core/scan.ts";
@@ -12,10 +14,14 @@ import { openStore, type Run } from "../core/store.ts";
 import type { Finding, ToolAdapter } from "../core/types.ts";
 
 /** Hooks and fsmonitor are commands a repository can configure; never run them. */
-const SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+const SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.alternateRefsCommand=true"];
 const git = (dir: string, ...args: string[]) => execFileSync("git", ["-C", dir, ...SAFE, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-function checkRepo(dir: string): { top: string; prefix: string } {
+/**
+ * The scanned repository's config can name commands that git runs (filters, diff
+ * drivers, hooks, includes). So only read from it, and do all work in a fresh clone.
+ */
+export function cloneTarget(dir: string, dest: string): { prefix: string; origin?: string; identity: string[] } {
   let top: string;
   try {
     top = git(dir, "rev-parse", "--show-toplevel");
@@ -23,17 +29,33 @@ function checkRepo(dir: string): { top: string; prefix: string } {
   } catch {
     throw new Error("fix needs a git repository with at least one commit");
   }
-  const config = git(dir, "config", "--local", "--list");
-  // These run commands during checkout or push.
-  const risky = config.split("\n").find((l) => /^(filter\.(?!lfs\.)|core\.sshcommand|core\.gitproxy|credential\.helper|remote\..*\.(receivepack|uploadpack))/i.test(l));
-  if (risky) throw new Error(`repository config runs commands (${risky.split("=")[0]}); not running git here`);
-  return { top, prefix: relative(top, dir) };
+  const prefix = relative(top, dir);
+  if (prefix === ".." || prefix.startsWith("../")) throw new Error("the repository's work tree does not contain the scanned directory");
+  const read = (key: string) => {
+    try {
+      return git(dir, "config", "--get", key);
+    } catch {
+      return undefined;
+    }
+  };
+  const origin = read("remote.origin.url");
+  // An identity set only in this repository does not travel with a clone.
+  const identity = ["user.name", "user.email"].flatMap((key) => {
+    const value = read(key);
+    return value ? ["-c", `${key}=${value}`] : [];
+  });
+  execFileSync("git", [...SAFE, "clone", "-q", "--no-local", "--upload-pack", `git ${SAFE.join(" ")} upload-pack`, "--", top, dest], { stdio: ["ignore", "ignore", "pipe"] });
+  return { prefix, origin, identity };
 }
+
+/** A local path as a remote would run that repository's hooks on push. */
+export const networkRemote = (url: string | undefined) => !!url && /^(https:\/\/|ssh:\/\/|[\w.-]+@[\w.-]+:)[^\s]+$/.test(url) && !/(\/\/|@)-/.test(url);
 
 function resolveTag(repo: string, ref: string): string | undefined {
   try {
     const out = execFileSync("git", ["ls-remote", `https://github.com/${repo}`, `refs/tags/${ref}`, `refs/tags/${ref}^{}`, `refs/heads/${ref}`], {
-      encoding: "utf8", timeout: 30_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      // Not inside the target, whose config could rewrite this URL into a command.
+      cwd: home(), encoding: "utf8", timeout: 30_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "https" },
     });
     const lines = out.trim().split("\n").filter(Boolean);
     // An annotated tag's commit is the dereferenced ^{} entry.
@@ -80,7 +102,6 @@ function select(run: Run, findings: Finding[], ids: string[]): Finding[] {
 
 export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o: FixOptions): Promise<number> {
   if (!existsSync(run.target)) throw new Error("fix works on source directory scans only");
-  const { top, prefix } = checkRepo(run.target);
   const chosen = select(run, findings, o.ids);
   const secrets = chosen.filter((f) => f.category === "secret");
   if (secrets.length) o.log(`${secrets.length} secret finding(s) cannot be fixed by code: revoke and rotate the credential.`);
@@ -94,10 +115,13 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
   const branch = `saber/fix-${id}`;
   const tree = join(home(), "fix", id);
   mkdirSync(join(home(), "fix"), { recursive: true, mode: 0o700 });
-  git(top, "worktree", "add", "-q", "-b", branch, tree, "HEAD");
   let keep = false;
   try {
+    const { prefix, origin, identity } = cloneTarget(run.target, tree);
+    git(tree, "checkout", "-q", "-b", branch);
     const root = join(tree, prefix);
+    // walk() never follows symlinks, so nothing outside the clone can be read or written.
+    const inClone = new Set(walk(root).files);
     const byFile = Map.groupBy(work, (f) => f.path);
     const notes = new Map<string, string[]>();
     const skipped: string[] = [];
@@ -105,7 +129,7 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
 
     for (const [path, list] of byFile) {
       const file = join(root, path);
-      if (!existsSync(file) || !lstatSync(file).isFile()) {
+      if (!inClone.has(path)) {
         skipped.push(`${path}: not in the last commit`);
         continue;
       }
@@ -125,7 +149,9 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
       }
       const code = list.filter((f) => f.category !== "dependency" && !(f.category === "ci" && /unpinned/i.test(f.title)) && f.line !== undefined);
       if (code.length) {
-        if (!o.backend) skipped.push(`${path}: ${code.length} finding(s) need the model`);
+        const lines = original.split("\n");
+        if (redact(lines, secretLines(findings, path)).join("\n") !== original) skipped.push(`${path}: looks like it holds a secret, so it is not sent to the model`);
+        else if (!o.backend) skipped.push(`${path}: ${code.length} finding(s) need the model`);
         else if (modelCalls++ >= o.limit) skipped.push(`${path}: over --limit`);
         else
           try {
@@ -151,14 +177,21 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
       } else notes.set(path, applied);
     }
 
-    // Verify: the targeted findings are gone and nothing new appeared.
-    const verify = async () => compareScans(findings, (await scan(tools, root, { offline: o.offline, save: false })).findings, work);
+    // Verify: the targeted findings are gone and nothing new appeared. AI review is
+    // not repeated by a rescan, so it can neither confirm nor deny its own findings.
+    const scanned = (f: Finding) => !f.tools.every((t) => t === "ai-review");
+    const verify = async () => {
+      const again = await scan(tools, root, { offline: o.offline, save: false });
+      const r = compareScans(findings.filter(scanned), again.findings, work.filter(scanned));
+      return { introduced: r.introduced, fixed: r.fixed.filter((f) => confirmable(f, run.tools, again.tools)) };
+    };
     let result = notes.size ? await verify() : { fixed: [], introduced: [] };
+    const unverifiable = (path: string) => work.filter((f) => f.path === path).every((f) => !scanned(f));
     const bad = new Map<string, string>();
     for (const f of result.introduced)
       if (rank(f.severity) <= rank("medium") && notes.has(f.path)) bad.set(f.path, `the change introduced "${f.title.slice(0, 80)}" at line ${f.line ?? "?"}`);
     for (const path of notes.keys())
-      if (!result.fixed.some((f) => f.path === path)) bad.set(path, "the rescan still reports the findings");
+      if (!unverifiable(path) && !result.fixed.some((f) => f.path === path)) bad.set(path, "the rescan did not confirm the fix");
     for (const [path, why] of bad) {
       git(tree, "checkout", "-q", "--", join(prefix, path));
       notes.delete(path);
@@ -166,47 +199,51 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
     }
     if (bad.size && notes.size) result = await verify();
 
-    for (const s of skipped) o.out(`skipped  ${s}`);
+    for (const s of skipped) o.out(`skipped  ${s.replace(/[\r\n]+/g, " ")}`);
     if (!notes.size) {
       o.out("no verified fixes");
       return 2;
     }
     const fixed = result.fixed.filter((f) => notes.has(f.path));
-    const unfixed = work.length - fixed.length;
+    const unverified = work.filter((f) => !scanned(f) && notes.has(f.path));
+    const unfixed = work.length - fixed.length - unverified.length;
+    const item = (f: Finding) => `- \`${f.path.replace(/[`\r\n]/g, " ")}${f.line ? `:${f.line}` : ""}\` ${f.title.replace(/[`\r\n<>@]/g, " ").slice(0, 120)}`;
     git(tree, "add", "--", ...[...notes.keys()].map((p) => join(prefix, p)));
-    git(tree, "commit", "-q", "--no-verify", "-m", `Fix ${fixed.length} security finding(s)`);
+    git(tree, ...identity, "commit", "-q", "--no-verify", "-m", `Fix ${fixed.length} security finding(s)${unverified.length ? `, attempt ${unverified.length} unverified` : ""}`);
     keep = true;
-    o.out(git(tree, "show", "--stat", "--patch", "--format=", "HEAD"));
+    // --text: a committed .gitattributes must not be able to hide what is being approved.
+    o.out(git(tree, "show", "--stat", "--patch", "--text", "--no-textconv", "--no-ext-diff", "--format=", "HEAD"));
     const body = [
       "Automated security fixes proposed by Saber. Review them before merging.",
       "",
-      ...fixed.map((f) => `- \`${f.path}${f.line ? `:${f.line}` : ""}\` ${f.title.replace(/[`\r\n<>@]/g, " ").slice(0, 120)}`),
+      ...fixed.map(item),
+      ...(unverified.length ? ["", "**Unverified** (found by AI review, which a rescan cannot confirm):", ...unverified.map(item)] : []),
       "",
-      "Checked: the files parse (Python and JavaScript) and a rescan no longer reports these findings.",
+      "Checked: the files parse (Python and JavaScript) and a rescan no longer reports the findings not marked unverified.",
       "Not checked: tests were not run, and behaviour may have changed.",
       ...([...notes.keys()].some((p) => p.startsWith(".github/") || /auth/i.test(p)) ? ["", "**This touches CI or authentication code. Review with extra care.**"] : []),
     ].join("\n");
-    o.out(`\n${fixed.length} fixed, ${unfixed} not fixed. Branch ${branch} holds the commit; your working tree is unchanged.`);
-    if (o.pr) await openPr(tree, branch, body, fixed.length, o);
+    o.out(`\n${fixed.length} fixed, ${unverified.length} changed but unverified, ${unfixed} not fixed. Your repository is unchanged.`);
+    o.out(`The commit is on branch ${branch} in ${tree}\nTo take it:  git fetch ${tree} ${branch}:${branch}`);
+    if (o.pr) await openPr(tree, origin, branch, body, fixed.length, o);
     return 0;
   } finally {
-    git(top, "worktree", "remove", "--force", tree);
-    rmSync(tree, { recursive: true, force: true });
-    if (!keep) git(top, "branch", "-q", "-D", branch);
+    if (!keep) rmSync(tree, { recursive: true, force: true });
   }
 }
 
 /** Publishing needs a person at a terminal. There is deliberately no flag to skip this. */
-async function openPr(tree: string, branch: string, body: string, count: number, o: FixOptions): Promise<void> {
+async function openPr(tree: string, origin: string | undefined, branch: string, body: string, count: number, o: FixOptions): Promise<void> {
   if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error(`opening a PR needs an interactive terminal. The fix is on branch ${branch}.`);
-  const remote = git(tree, "remote", "get-url", "origin");
+  if (!networkRemote(origin)) throw new Error(`origin is not an https or ssh remote. The fix is on branch ${branch}.`);
+  git(tree, "remote", "set-url", "origin", origin!);
   let visibility = "unknown";
   try {
     visibility = execFileSync("gh", ["repo", "view", "--json", "visibility", "-q", ".visibility"], { cwd: tree, encoding: "utf8" }).trim().toLowerCase();
   } catch {}
   if (visibility !== "private") o.log(`Warning: repository visibility is ${visibility}. A pull request can disclose these vulnerabilities before they are fixed.`);
   const rl = createInterface({ input: process.stdin, output: process.stderr });
-  const answer = await rl.question(`Push ${branch} to ${remote.replace(/\/\/[^@]*@/, "//")} and open a draft PR? Type yes: `);
+  const answer = await rl.question(`Push ${branch} to ${origin!.replace(/\/\/[^@]*@/, "//")} and open a draft PR? Type yes: `);
   rl.close();
   if (answer.trim() !== "yes") return o.out(`not pushed; the fix is on branch ${branch}`);
   git(tree, "push", "-q", "origin", `${branch}:${branch}`);

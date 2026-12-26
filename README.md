@@ -70,7 +70,7 @@ LLM endpoints read `SABER_LLM_API_KEY` and optionally `SABER_LLM_MODEL`.
 
 ## Known limits
 
-- A source scan skips git history, `node_modules` and virtualenvs.
+- A source scan skips git history, `node_modules` and virtualenvs. A skipped virtualenv makes the exit code 4 unless you pass `--skip-venv`.
 - Web scans do not log in, and each tool stops after 10 minutes.
 - The scope `rateLimit` is not applied to garak.
 - Kubernetes API servers on `127.0.0.1` (kind, k3d) and kubeconfigs that call a login plugin do not work.

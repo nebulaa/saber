@@ -6,8 +6,8 @@ const SOURCE = /\.(py|jsx?|mjs|cjs|tsx?|java|go|c|h|cpp|cs|scala)$/;
 const BUILTIN = new Set(["if", "for", "while", "switch", "return", "function", "print", "str", "int", "len", "require", "catch"]);
 
 const TOKEN =
-  /(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/g;
-const ASSIGNED = /((?:password|passwd|secret|token|api_?key|private_?key)["']?\s*[:=]\s*)(["'])[^"']{4,}\2/gi;
+  /(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|(?<=:\/\/[^\s/:@'"]+:)[^\s/@'"$<{]+(?=@)|eyJ[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10,8000}\.[A-Za-z0-9_-]{10,4000})/g;
+const ASSIGNED = /((?:password|passwd|secret|token|api_?key|private_?key)\w{0,40}["']?\s*[:=]\s*)(["'])[^"']{4,}\2/gi;
 
 /** Best effort: lines flagged by the secret scanner are dropped whole, plus common token shapes. */
 export function redact(lines: string[], secretLines: Set<number>): string[] {

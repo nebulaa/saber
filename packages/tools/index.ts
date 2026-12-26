@@ -18,6 +18,8 @@ const RULE_DIRS = ["c", "csharp", "go", "java", "javascript", "python", "scala"]
 const PATTERN_ONLY =
   /(python_sql_rule-hardcoded-sql-expression|python_deserialization_rule-(pickle|yaml-load)|java_inject_rule-(CommandInjection|LDAPInjection|SpotbugsPathTraversalAbsolute)|java_xss_rule-XSSReqParamToServletWriter|python_eval_rule-eval|python_exec_rule-(exec-used|subprocess-popen-shell-true)|python_xml_rule-(minidom|sax)|javascript_pathtraversal_rule-non-literal-fs-filename)$/;
 
+export const hasPom = (manifests: string[]) => manifests.some((m) => /(^|\/)pom\.xml$/.test(m));
+
 const opengrep: ToolAdapter = {
   targets: ["source"],
   id: "opengrep",
@@ -29,7 +31,7 @@ const opengrep: ToolAdapter = {
   args: (c) => [
     "opengrep", "scan",
     ...RULE_DIRS.filter((d) => c.fingerprint.languages.includes(d)).flatMap((d) => ["-f", `/rules/gitlab/${d}`]),
-    "-f", "/rules/saber", "--disable-nosem", "--no-git-ignore", "--sarif-output=/out/results.sarif", "/src",
+    "-f", "/rules/saber", "--disable-nosem", "--no-git-ignore", "--max-target-bytes=0", "--sarif-output=/out/results.sarif", "/src",
   ],
   okExitCodes: [0, 1],
   output: "results.sarif",
@@ -82,7 +84,7 @@ const kingfisher: ToolAdapter = {
   network: "none",
   notApplicable: () => undefined,
   args: () => [
-    "scan", "/src", "--git-history", "none", "--no-ignore", "--no-validate", "--redact", "--no-update-check",
+    "scan", "/src", "--git-history", "none", "--no-ignore", "--no-validate", "--no-dedup", "--redact", "--no-update-check",
     "--format", "sarif", "--output", "/out/results.sarif",
   ],
   okExitCodes: [0, 200],
@@ -103,7 +105,8 @@ const osv: ToolAdapter = {
   network: "bridge",
   sends: "package names and versions to api.osv.dev",
   notApplicable: (c) => none(c.fingerprint.manifests, "lockfiles"),
-  args: () => ["scan", "source", "-r", "/src", "--no-ignore", "--config", "/dev/null", "--format", "json", "--output-file", "/out/results.json"],
+  // Resolving a pom.xml fetches whatever repository URLs it names, including internal ones.
+  args: (c) => ["scan", "source", "-r", "/src", "--no-ignore", ...(hasPom(c.fingerprint.manifests) ? ["--no-resolve"] : []), "--config", "/dev/null", "--format", "json", "--output-file", "/out/results.json"],
   okExitCodes: [0, 1, 128],
   output: "results.json",
   parse(raw, code): ParseResult {

@@ -29,7 +29,7 @@ export function prepare(tools: ToolAdapter[], input: string, options: ScanOption
   const plan = makePlan(tools, ctx, lock);
   if (skipped.length) plan.uncovered.push(`${skipped.length} file(s) not scanned: ${skipped.slice(0, 5).join(", ")}`);
   if (target.dir) plan.uncovered.push("git history, node_modules and virtualenvs are not scanned");
-  return { target, files, lock, ctx, plan };
+  return { target, files, lock, ctx, plan, oversized: skipped.filter((s) => s.endsWith("(too large)")).length, virtualenvs: skipped.filter((s) => s.endsWith("(virtualenv)")).length };
 }
 
 /** The key under which runs and verdicts for a target are stored. */
@@ -37,9 +37,9 @@ export const targetKey = (t: Target) => (t.kind === "source" ? t.ref : `${t.kind
 
 export async function scan(
   tools: ToolAdapter[], input: string, options: ScanOptions = {}, progress: (r: ToolRun) => void = () => {},
-): Promise<{ runId: number; tools: ToolRun[]; findings: Finding[] }> {
+): Promise<{ runId: number; tools: ToolRun[]; findings: Finding[]; oversized: number; virtualenvs: number }> {
   const startedAt = new Date().toISOString();
-  const { target, files, lock, ctx, plan } = prepare(tools, input, options);
+  const { target, files, lock, ctx, plan, oversized, virtualenvs } = prepare(tools, input, options);
   const work = join(home(), "runs", `${startedAt.replace(/[:.]/g, "-")}-${process.pid}`);
   const dirs = { src: join(work, "src"), out: join(work, "out"), shared: join(work, "shared") };
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -55,7 +55,7 @@ export async function scan(
         writeFileSync(join(dirs.src, name), text);
       }
 
-    if (plan.steps.some((s) => s.action === "run")) stopRelay = startRelay(target, lock);
+    if (plan.steps.some((s) => s.action === "run")) stopRelay = await startRelay(target, lock);
 
     const results: Awaited<ReturnType<typeof runTool>>[] = [];
     for (const stage of [...new Set(planned.map((t) => t.stage ?? 0))].sort((a, b) => a - b)) {
@@ -84,7 +84,7 @@ export async function scan(
     ).map(rankByContext).sort((a, b) => rank(a.severity) - rank(b.severity));
     const runs = results.map((r) => r.run);
     const runId = options.save === false ? 0 : openStore().saveRun(targetKey(target), startedAt, plan, runs, findings);
-    return { runId, tools: runs, findings };
+    return { runId, tools: runs, findings, oversized, virtualenvs };
   } finally {
     stopRelay();
     // The snapshot and raw tool output both quote source, including secrets.
