@@ -57,7 +57,7 @@ OpenCode, in `opencode.json`:
 | `get_finding` | one finding with its triage verdicts |
 | `list_dependency_upgrades` | one row per vulnerable package, with the version that clears its advisories |
 
-Lists return at most 100 items per call and give `nextOffset` for the rest.
+Lists return at most 100 items per call and give `nextOffset` for the rest. `get_finding` returns the 20 latest verdicts.
 
 Protocol: MCP `2026-07-28`, and `2025-11-25`, `2025-06-18` and `2024-11-05` for clients that open with `initialize`.
 

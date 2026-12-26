@@ -166,7 +166,7 @@ function counts(db: DatabaseSync, runId: number): Record<Severity, number> {
 /** An unfinished scanner or a skipped file means the run cannot show that anything is clean. */
 function coverage(run: Row) {
   return {
-    // The same cases in which `saber scan` exits 4.
+    // At least every case in which `saber scan` exits 4; any skipped file counts here.
     complete: !run.tools.some((t) => ["failed", "partial", "skipped"].includes(t.status)) && !run.plan.uncovered.some((u) => / file\(s\) not scanned: /.test(u)),
     tools: run.tools.map((t) => ({ tool: t.tool, status: t.status, detail: t.detail, results: t.findings })),
     notCovered: run.plan.uncovered,
