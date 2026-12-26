@@ -37,7 +37,7 @@ An app connected to `saber mcp` has a model, often with a shell and network acce
 - stdio only; no network listener (`packages/mcp/server.ts`).
 - Read-only database handle; no tool scans, fixes or writes.
 - No default scope: `--target` or `--all` is required; hidden runs are indistinguishable from missing ones (`test/mcp.test.ts`).
-- Control, zero-width, bidirectional and tag characters replaced; strings capped; best-effort secret redaction.
+- Control, format and invisible characters replaced; records rebuilt from known fields; strings capped; best-effort secret redaction.
 - Results and tool descriptions say the content is untrusted.
 
 ## Recommended actions

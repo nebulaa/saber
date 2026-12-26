@@ -16,7 +16,7 @@ import { prepare, scan } from "../core/scan.ts";
 import { openStore } from "../core/store.ts";
 import { SEVERITIES, type Finding, type Severity, type ToolRun } from "../core/types.ts";
 import { serve } from "../mcp/server.ts";
-import { targetFilter } from "../mcp/data.ts";
+import { targetFilter, unmatched } from "../mcp/data.ts";
 import { TOOLS } from "../tools/index.ts";
 
 const USAGE = `saber plan <target>              show what would run
@@ -227,6 +227,7 @@ async function main(): Promise<number> {
       const allowed = opt.all ? "all" : targetFilter(opt.target!);
       const say = (s: string) => log(`saber mcp: ${one(s)}`);
       say(`read-only, over stdio; sharing ${allowed === "all" ? "every target" : [...allowed].join(", ")}`);
+      for (const t of unmatched(allowed)) say(`warning: no scan is stored for ${t}`);
       await serve(process.stdin, process.stdout, allowed, say);
       return 0;
     }

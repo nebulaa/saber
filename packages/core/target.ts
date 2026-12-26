@@ -3,7 +3,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import type { Scope, Target, TargetKind } from "./types.ts";
 
-const PREFIXES: TargetKind[] = ["source", "image", "web", "llm", "k8s", "cloud"];
+export const PREFIXES: TargetKind[] = ["source", "image", "web", "llm", "k8s", "cloud"];
 
 export function parseTarget(input: string, options: { source?: string; scope?: string } = {}): Target {
   const prefix = PREFIXES.find((p) => input.startsWith(`${p}:`));

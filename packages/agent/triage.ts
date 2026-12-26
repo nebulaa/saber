@@ -49,10 +49,12 @@ export function checkVerdict(reply: string, f: Finding, snippets: Snippet[]): Pi
   if (!["true_positive", "false_positive", "needs_review"].includes(data.verdict) || !Array.isArray(data.evidence))
     return review("model reply did not match the schema");
 
-  const evidence = data.evidence.filter((e: any) => {
+  // Rebuilt, so that nothing else the model put in an entry is stored.
+  const evidence = data.evidence.flatMap((e: any) => {
     const s = snippets.find((s) => s.file === e?.file && e.line >= s.start && e.line < s.start + s.lines.length);
-    const quote = squash(String(e?.quote ?? ""));
-    return s && quote.length >= 4 && squash(s.lines[e.line - s.start]).includes(quote);
+    const quote = String(e?.quote ?? "");
+    const cited = s && squash(quote).length >= 4 && squash(s.lines[e.line - s.start] ?? "").includes(squash(quote));
+    return cited ? [{ file: s.file, line: Number(e.line), quote }] : [];
   });
   const result = {
     verdict: data.verdict as Verdict["verdict"],

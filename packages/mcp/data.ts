@@ -3,24 +3,44 @@
  * are visible, and every string is cleaned before it leaves.
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { redact } from "../agent/context.ts";
 import { groupDependencies } from "../core/group.ts";
 import { rank } from "../core/findings.ts";
 import { home } from "../core/lock.ts";
+import { PREFIXES } from "../core/target.ts";
 import type { Verdict } from "../core/store.ts";
 import { SEVERITIES, type Finding, type Plan, type Severity, type ToolRun } from "../core/types.ts";
 
 /** `all`, or the exact target keys a client may see. */
 export type Allowed = "all" | Set<string>;
 
-/** Directories are stored by their real path; image:, https and other targets as typed. */
-export const targetFilter = (targets: string[]): Set<string> =>
-  new Set(targets.map((t) => (existsSync(t) && statSync(t).isDirectory() ? realpathSync(t) : t)));
+/**
+ * The key `saber scan` stores for what the user typed. Only source paths touch the
+ * filesystem: a file in the current directory must not be able to redirect `image:x`.
+ */
+function targetKey(input: string): string {
+  const prefix = PREFIXES.find((p) => input.startsWith(`${p}:`));
+  if (prefix && prefix !== "source") return input;
+  if (/^https?:\/\//i.test(input)) return `web:${input}`;
+  const path = prefix ? input.slice(prefix.length + 1) : input;
+  if (!path) throw new Error(`bad target: ${input}`);
+  // A directory that has since been deleted still matches its stored absolute path.
+  return existsSync(path) && statSync(path).isDirectory() ? realpathSync(path) : resolve(path);
+}
 
-// Control, zero-width, bidirectional and "tag" characters can hide instructions from a person reading along.
-const UNSAFE = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+export const targetFilter = (targets: string[]): Set<string> => new Set(targets.map(targetKey));
+
+/** Allowed targets that have no scan yet, so a typo does not look like a clean result. */
+export function unmatched(allowed: Allowed): string[] {
+  if (allowed === "all") return [];
+  const stored = read((db) => new Set(db.prepare("SELECT DISTINCT target FROM runs").all().map((r) => String(r.target))), new Set<string>());
+  return [...allowed].filter((t) => !stored.has(t));
+}
+
+// Control, format and other invisible characters can hide instructions from a person reading along.
+const UNSAFE = /(?![\n\t])[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]/gu;
 const MAX_TEXT = 2000;
 
 function clean(s: string): string {
@@ -30,7 +50,50 @@ function clean(s: string): string {
   return safe.length > MAX_TEXT ? `${safe.slice(0, MAX_TEXT)}…` : safe;
 }
 
-const parse = <T>(s: unknown): T => JSON.parse(String(s), (_k, v) => (typeof v === "string" ? clean(v) : v)) as T;
+/*
+ * Stored records are rebuilt field by field. Only values are cleaned, so a key that
+ * Saber did not choose (a model can add them to a verdict) must never be copied.
+ */
+const text = (v: unknown) => (typeof v === "string" ? clean(v) : undefined);
+const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const texts = (v: unknown) => list(v).map((x) => text(x) ?? "");
+const json = (s: unknown): any => JSON.parse(String(s)) ?? {};
+
+function toFinding(s: unknown): Finding {
+  const f = json(s);
+  return {
+    fingerprint: text(f.fingerprint)!,
+    tools: texts(f.tools),
+    domain: text(f.domain) as Finding["domain"],
+    category: text(f.category) as Finding["category"],
+    ruleId: text(f.ruleId)!,
+    title: text(f.title)!,
+    severity: text(f.severity) as Severity,
+    cwe: text(f.cwe),
+    path: text(f.path)!,
+    line: num(f.line),
+    endLine: num(f.endLine),
+    package: f.package ? { name: text(f.package.name)!, version: text(f.package.version)!, ecosystem: text(f.package.ecosystem)!, fixed: text(f.package.fixed) } : undefined,
+    aliases: f.aliases && texts(f.aliases),
+    context: text(f.context),
+  };
+}
+
+function toVerdict(s: unknown): Verdict {
+  const v = json(s);
+  return {
+    verdict: text(v.verdict) as Verdict["verdict"],
+    reasoning: text(v.reasoning) ?? "",
+    evidence: list(v.evidence).slice(0, 20).map((e) => ({ file: text(e?.file)!, line: num(e?.line)!, quote: text(e?.quote)! })),
+    unresolved_symbols: texts(v.unresolved_symbols).slice(0, 20),
+    override: text(v.override),
+    model: text(v.model)!,
+    promptVersion: text(v.promptVersion)!,
+    contextHash: text(v.contextHash)!,
+    at: text(v.at)!,
+  };
+}
 
 function read<T>(fn: (db: DatabaseSync) => T, empty: T): T {
   const path = join(home(), "saber.db");
@@ -56,8 +119,11 @@ const toRun = (r: Record<string, unknown>): Row => ({
   id: Number(r.id),
   target: clean(String(r.target)),
   startedAt: clean(String(r.started_at)),
-  plan: parse(r.plan),
-  tools: parse(r.tools),
+  plan: { hash: text(json(r.plan).hash)!, steps: [], uncovered: texts(json(r.plan).uncovered) },
+  tools: list(json(r.tools)).map((t) => ({
+    tool: text(t.tool)!, domain: text(t.domain) as ToolRun["domain"], status: text(t.status) as ToolRun["status"],
+    detail: text(t.detail), findings: num(t.findings)!, ms: num(t.ms)!,
+  })),
 });
 
 // Matched on the stored value, so that cleaning can never widen or narrow what is allowed.
@@ -79,13 +145,13 @@ function pick(db: DatabaseSync, allowed: Allowed, id?: number): Row {
 export class NotFound extends Error {}
 
 const findingsOf = (db: DatabaseSync, runId: number) =>
-  db.prepare("SELECT data FROM findings WHERE run_id = ? ORDER BY rowid").all(runId).map((r) => parse<Finding>(r.data));
+  db.prepare("SELECT data FROM findings WHERE run_id = ? ORDER BY rowid").all(runId).map((r) => toFinding(r.data));
 
 /** Latest verdict per fingerprint for one run. */
 function verdictsOf(db: DatabaseSync, runId: number): Map<string, Verdict> {
   const out = new Map<string, Verdict>();
   for (const r of db.prepare("SELECT fingerprint, data FROM verdicts WHERE run_id = ? ORDER BY id").all(runId))
-    out.set(String(r.fingerprint), parse<Verdict>(r.data));
+    out.set(String(r.fingerprint), toVerdict(r.data));
   return out;
 }
 
@@ -97,10 +163,11 @@ function counts(db: DatabaseSync, runId: number): Record<Severity, number> {
   return out;
 }
 
-/** A scanner that did not finish means the run cannot show that anything is clean. */
+/** An unfinished scanner or a skipped file means the run cannot show that anything is clean. */
 function coverage(run: Row) {
   return {
-    complete: !run.tools.some((t) => ["failed", "partial", "skipped"].includes(t.status)),
+    // The same cases in which `saber scan` exits 4.
+    complete: !run.tools.some((t) => ["failed", "partial", "skipped"].includes(t.status)) && !run.plan.uncovered.some((u) => / file\(s\) not scanned: /.test(u)),
     tools: run.tools.map((t) => ({ tool: t.tool, status: t.status, detail: t.detail, results: t.findings })),
     notCovered: run.plan.uncovered,
   };
@@ -164,6 +231,7 @@ export function listFindings(allowed: Allowed, f: Filter) {
     return {
       ...header(run),
       coverageComplete: coverage(run).complete,
+      notCovered: run.plan.uncovered,
       ...shown,
       items: shown.items.map((x) => ({ ...x, verdict: verdicts.get(x.fingerprint)?.verdict ?? "none" })),
     };
@@ -175,8 +243,8 @@ export function getFinding(allowed: Allowed, fingerprint: string, runId?: number
     const run = pick(db, allowed, runId);
     const row = db.prepare("SELECT data FROM findings WHERE run_id = ? AND fingerprint = ?").get(run.id, fingerprint);
     if (!row) throw new NotFound(`no finding ${clean(fingerprint).slice(0, 64)} in run ${run.id}`);
-    const verdicts = db.prepare("SELECT data FROM verdicts WHERE run_id = ? AND fingerprint = ? ORDER BY id DESC").all(run.id, fingerprint);
-    return { ...header(run), finding: parse<Finding>(row.data), verdicts: verdicts.map((v) => parse<Verdict>(v.data)) };
+    const verdicts = db.prepare("SELECT data FROM verdicts WHERE run_id = ? AND fingerprint = ? ORDER BY id DESC LIMIT 20").all(run.id, fingerprint);
+    return { ...header(run), finding: toFinding(row.data), verdicts: verdicts.map((v) => toVerdict(v.data)) };
   }, undefined) ?? missing();
 }
 

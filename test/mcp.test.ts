@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { openStore } from "../packages/core/store.ts";
 import type { Finding, Plan, ToolRun } from "../packages/core/types.ts";
-import { targetFilter } from "../packages/mcp/data.ts";
+import { targetFilter, unmatched } from "../packages/mcp/data.ts";
 import { handle, serve } from "../packages/mcp/server.ts";
 
 process.env.SABER_HOME = mkdtempSync(join(tmpdir(), "saber-mcp-"));
@@ -79,6 +79,62 @@ test("hidden characters and secrets do not reach the client, and gaps are stated
   const text = call("list_findings").content[0].text;
   assert.doesNotMatch(text, /hunter2|[\u202e\u{e0041}]/u);
   assert.equal(data("get_run").coverage.tools[0].status, "failed");
+});
+
+test("only known fields of a stored record are sent, with every invisible character replaced", () => {
+  const smuggled = "\u{e0101}\ufe0f\u00ad\u061c\u3164\u206a\ud800";
+  const run = store.saveRun(shared + "/x", "t", { ...plan, uncovered: [] }, [tool("ran")], [finding({ title: `ok${smuggled}`, ["k\u202e"]: "extra" } as Partial<Finding>)]);
+  store.saveVerdict(run, shared, "aaaa", {
+    verdict: "needs_review", reasoning: "r", unresolved_symbols: [], model: "m", promptVersion: "1", contextHash: "c", at: "now",
+    evidence: [{ file: "a.py", line: 1, quote: "q", ["k\u202e"]: "extra" } as never],
+  });
+  const all = call("get_finding", { fingerprint: "aaaa", run }, "all").content[0].text;
+  assert.doesNotMatch(all, /extra|(?![\n\t])[\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/u);
+});
+
+test("targets are matched the way scan stores them, whatever the current directory holds", () => {
+  const cwd = process.cwd();
+  const dir = mkdtempSync(join(tmpdir(), "saber-cwd-"));
+  mkdirSync(join(dir, "other"));
+  symlinkSync(join(dir, "other"), join(dir, "image:alpine"));
+  process.chdir(dir);
+  try {
+    assert.deepEqual([...targetFilter(["image:alpine", "k8s:prod", "https://a.test", "web:https://b.test", `source:${shared}`])], [
+      "image:alpine", "k8s:prod", "web:https://a.test", "web:https://b.test", ...allowed,
+    ]);
+    assert.deepEqual([...targetFilter(["gone"])], [resolve("gone")]);
+    assert.deepEqual(unmatched(targetFilter([shared, "image:nothing"])), ["image:nothing"]);
+  } finally {
+    process.chdir(cwd);
+  }
+});
+
+test("a skipped file makes coverage incomplete", () => {
+  const uncovered = ["1 file(s) not scanned: big.bin (too large)"];
+  const run = store.saveRun("/skipped", "t", { ...plan, uncovered }, [tool("ran")], []);
+  assert.equal(data("list_findings", { run }, "all").coverageComplete, false);
+  assert.deepEqual(data("list_findings", { run }, "all").notCovered, uncovered);
+});
+
+test("a nested version is refused without crashing", () => {
+  let deep: unknown = [];
+  for (let i = 0; i < 100_000; i++) deep = [deep];
+  const reply = rpc("server/discover", { _meta: { ...meta, "io.modelcontextprotocol/protocolVersion": deep } });
+  assert.equal(JSON.parse(JSON.stringify(reply)).error.code, -32602);
+  assert.equal(rpc("server/discover").error.code, -32602);
+});
+
+test("a client that stops reading pauses input, and a closed pipe ends the server", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough({ highWaterMark: 1 });
+  const done = serve(input, output, allowed, () => {});
+  input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" })}\n`);
+  await new Promise(setImmediate);
+  assert.equal(input.isPaused(), true);
+  output.emit("error", new Error("EPIPE"));
+  output.emit("error", new Error("EPIPE"));
+  await done;
+  assert.equal(input.destroyed, true);
 });
 
 test("filters, paging and dependency grouping", () => {

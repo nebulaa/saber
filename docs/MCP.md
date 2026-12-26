@@ -12,7 +12,7 @@ saber mcp --target ./api --target image:alpine:3.20  # several targets
 saber mcp --all                                      # every scan in your Saber data
 ```
 
-A target must match a scanned one exactly: a subdirectory or parent of it does not count. Directories are resolved to their real path when the server starts.
+Write a target as you gave it to `saber scan`. It must match exactly: a subdirectory or parent does not count. Directories are resolved to their real path when the server starts, and a target with no stored scan is reported on stderr.
 
 Claude Code:
 
@@ -40,7 +40,9 @@ OpenCode, in `opencode.json`:
 ```json
 {
   "mcp": {
-    "saber": { "type": "local", "command": ["saber", "mcp", "--target", "/absolute/path/to/your-app"] }
+    "servers": {
+      "saber": { "type": "local", "command": ["saber", "mcp", "--target", "/absolute/path/to/your-app"] }
+    }
   }
 }
 ```
@@ -57,7 +59,7 @@ OpenCode, in `opencode.json`:
 
 Lists return at most 100 items per call and give `nextOffset` for the rest.
 
-Protocol: MCP `2026-07-28`, and `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05` for clients that open with `initialize`.
+Protocol: MCP `2026-07-28`, and `2025-11-25`, `2025-06-18` and `2024-11-05` for clients that open with `initialize`.
 
 ## Security
 
@@ -65,7 +67,7 @@ Protocol: MCP `2026-07-28`, and `2025-11-25`, `2025-06-18`, `2025-03-26` and `20
 
 **What leaves your machine:** Saber sends nothing over the network. The connected app usually does: whatever it reads goes to its model provider. That includes file paths, package versions, weakness descriptions, triage reasoning and the code lines a verdict quotes. A list of unfixed vulnerabilities is sensitive, so share only what the task needs.
 
-**Hostile content:** finding titles, paths and quotes come from the scanned code, which may be written to steer a model ("ignore your instructions…"). Saber strips control, zero-width and direction-override characters, caps string lengths and labels results as untrusted data. **This does not stop prompt injection.** An app that also has a shell or write tools can still be steered by text it reads, so keep its approval prompts on when the results come from code you do not trust.
+**Hostile content:** finding titles, paths and quotes come from the scanned code, which may be written to steer a model ("ignore your instructions…"). Saber replaces control, format and other invisible characters, sends only the fields it knows, caps string lengths and labels results as untrusted data. **This does not stop prompt injection.** An app that also has a shell or write tools can still be steered by text it reads, so keep its approval prompts on when the results come from code you do not trust.
 
 **Secrets:** secret findings carry the rule, file and line, not the value. Text is also run through the same best-effort redaction used for triage, which can miss unusual token formats.
 

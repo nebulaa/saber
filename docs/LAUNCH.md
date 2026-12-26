@@ -19,7 +19,7 @@ Status on 2026-12-26. Published at https://github.com/nebulaa/saber.
 - [x] `fix` with rescan verification
 - [x] Draft pull request (run once, on a private demo repository)
 - [x] Dashboard
-- [x] MCP server (read-only, stdio): official SDK clients and Claude Code on real results; other apps not tried
+- [x] MCP server (read-only, stdio): official SDK clients, Claude Code and OpenCode on real results; other apps not tried
 - [x] Skill: tried in Claude Code and OpenCode; Codex not tried
 
 ## Release quality

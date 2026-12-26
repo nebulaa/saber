@@ -13,7 +13,8 @@ import { SEVERITIES, type Severity } from "../core/types.ts";
 import { getFinding, getRun, listDependencies, listFindings, listRuns, NotFound, type Allowed } from "./data.ts";
 
 const MODERN = "2026-07-28";
-const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+// Not 2025-03-26: it requires JSON-RPC batches.
+const LEGACY = ["2025-11-25", "2025-06-18", "2024-11-05"];
 const META = "io.modelcontextprotocol/";
 const MAX_LINE = 1 << 20;
 
@@ -153,10 +154,11 @@ export function handle(message: unknown, allowed: Allowed, log: (s: string) => v
     const params = m.params ?? {};
     const version = params._meta?.[`${META}protocolVersion`];
     const modern = version !== undefined || m.method === "server/discover";
-    if (modern && version !== MODERN)
-      throw new RpcError(-32022, "Unsupported protocol version", { supported: [MODERN, ...LEGACY], requested: version ?? null });
-    if (modern && typeof params._meta[`${META}clientCapabilities`] !== "object")
-      throw new RpcError(-32602, "missing client capabilities in _meta");
+    if (modern && typeof version !== "string") throw new RpcError(-32602, "missing protocol version in _meta");
+    // Never echo an arbitrary value back: a deeply nested one cannot be serialized.
+    if (modern && version !== MODERN) throw new RpcError(-32022, "Unsupported protocol version", { supported: [MODERN], requested: version.slice(0, 40) });
+    const offered = params._meta?.[`${META}clientCapabilities`];
+    if (modern && (typeof offered !== "object" || offered === null)) throw new RpcError(-32602, "missing client capabilities in _meta");
 
     const reply = (result: object, cacheable = false) => ({
       jsonrpc: "2.0",
@@ -196,7 +198,13 @@ export function handle(message: unknown, allowed: Allowed, log: (s: string) => v
 
 /** Serves until the client closes the input. */
 export function serve(input: Readable, output: Writable, allowed: Allowed, log: (s: string) => void): Promise<void> {
-  const send = (reply: object | undefined) => reply && output.write(`${JSON.stringify(reply)}\n`);
+  const send = (reply: object | undefined) => {
+    // A client that does not read must not make replies pile up in memory.
+    if (reply && !output.write(`${JSON.stringify(reply)}\n`) && !input.isPaused()) {
+      input.pause();
+      output.once("drain", () => input.resume());
+    }
+  };
   const tooLong = { jsonrpc: "2.0", id: null, error: { code: -32600, message: "message too large" } };
   let buffer = "";
   // Set while the rest of an oversized line is being thrown away.
@@ -230,7 +238,10 @@ export function serve(input: Readable, output: Writable, allowed: Allowed, log: 
   return new Promise((resolve, reject) => {
     input.once("end", resolve);
     input.once("error", reject);
-    // The client went away.
-    output.once("error", () => resolve());
+    // The client went away. Stays attached: later writes fail too.
+    output.on("error", () => {
+      input.destroy();
+      resolve();
+    });
   });
 }
