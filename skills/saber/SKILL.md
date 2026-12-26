@@ -15,7 +15,7 @@ Saber runs pinned open-source scanners and reports what they found and what they
 4. Report the findings **and the coverage section**. A tool that failed or was skipped means that area is unchecked, never that it is clean.
 5. Only when the user asks:
    - `saber triage` judges findings. `saber review` looks for logic flaws. Both send source code to a model.
-   - `saber fix [finding-id…]` commits fixes to a new branch. Show the diff and ask the user to review it.
+   - `saber fix [finding-id…]` commits fixes on a branch in a separate clone and leaves the repository unchanged. Show the diff, ask the user to review it, and give them the printed `git fetch` command.
    - `saber dashboard` opens the local web UI.
 
 `triage`, `review` and the model part of `fix` need the `opencode` CLI.

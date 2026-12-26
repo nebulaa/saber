@@ -42,7 +42,7 @@ test("cloning a target for fixes runs nothing its git config names", () => {
 test("only network remotes can be pushed to", () => {
   assert.equal(networkRemote("https://github.com/o/r.git"), true);
   assert.equal(networkRemote("git@github.com:o/r.git"), true);
-  for (const url of ["./bare.git", "/tmp/x.git", "ext::sh -c id", "ssh://-oProxyCommand=id/x", "file:///tmp/x", undefined])
+  for (const url of ["./bare.git", "/tmp/x.git", "ext::sh -c id", "ssh://-oProxyCommand=id/x", "file:///tmp/x", "https://x/\u001b[2Kr", undefined])
     assert.equal(networkRemote(url), false, String(url));
 });
 
@@ -68,7 +68,7 @@ test("a scope file whose name starts with dots is still inside the target", () =
 });
 
 test("common secret shapes are redacted before code goes to a model", () => {
-  const lines = ['KEY_PASSWORD = "hunter2hunter2"', 'SECRET_KEY = "abcdefgh123"', "db = 'postgres://app:s3cretpw@db/x'", `t = "glpat-${"a".repeat(20)}"`];
+  const lines = ['KEY_PASSWORD = "hunter2hunter2"', 'SECRET_KEY = "abcdefgh123"', `db = 'postgres://app:${"s3cretpw"}@db/x'`, `t = "glpat-${"a".repeat(20)}"`];
   for (const line of redact(lines, new Set())) assert.match(line, /\[REDACTED\]/);
 });
 

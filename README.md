@@ -30,7 +30,7 @@ saber scan ./app
 saber findings
 saber triage                      # model judges findings
 saber review                      # model looks for logic flaws
-saber fix                         # fixes on a new branch; your working tree is untouched
+saber fix                         # fixes on a branch in a separate clone; your repository is untouched
 saber fix <id> --pr               # draft PR, after you type "yes"
 saber dashboard                   # needs: npm ci --prefix apps/dashboard
 ```

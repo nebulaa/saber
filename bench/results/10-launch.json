@@ -1,0 +1,181 @@
+{
+  "juice-shop": {
+    "known": 29,
+    "found": 12,
+    "recall": 0.4137931034482759,
+    "reported": 170,
+    "missed": [
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 80,
+        "name": "adminSectionChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 187,
+        "name": "scoreBoardChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 245,
+        "name": "web3SandboxChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 267,
+        "name": "tokenSaleChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 306,
+        "name": "tokenSaleChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 124,
+        "name": "redirectCryptoCurrencyChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 125,
+        "name": "redirectCryptoCurrencyChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 126,
+        "name": "redirectCryptoCurrencyChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 136,
+        "name": "redirectChallenge"
+      },
+      {
+        "path": "models/user.ts",
+        "line": 73,
+        "name": "weakPasswordChallenge"
+      },
+      {
+        "path": "routes/chat.ts",
+        "line": 180,
+        "name": "chatbotPromptInjectionChallenge"
+      },
+      {
+        "path": "routes/chat.ts",
+        "line": 185,
+        "name": "chatbotPromptInjectionChallenge"
+      },
+      {
+        "path": "routes/passkey.ts",
+        "line": 222,
+        "name": "passkeySignatureChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 376,
+        "name": "resetPasswordMortyChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 400,
+        "name": "changeProductChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 548,
+        "name": "registerAdminChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 769,
+        "name": "exposedMetricsChallenge"
+      }
+    ],
+    "seconds": 41,
+    "problems": [
+      "opengrep partial: Syntax error at line /src/data/static/codefixes/chatbotPromptInjectionChallenge_1.ts:11:; Syntax error at line /src/data/static/codefixes/chatbotPromptInjectionChallenge_2_correct.ts:15:; Syntax error at line /src/data/static/codefixes/chatbotPromptInjectionChallenge_3.ts:15:; Syntax error at line /",
+      "bandit partial: test/files/decrypt.py: syntax error while parsing AST from file; test/files/decrypt_bruteforce.py: syntax error while parsing AST from file",
+      "skillspector partial: .ai/skills/add-reference: A local path-like reference does not match any bundled artifact, such as a file the skill writes at runtime.; .ai/skills/add-solution: A local path-like reference does not match any bundled artifact, such as a file the skill writes at runtime.; .ai/skills/create-m3-theme: A"
+    ]
+  },
+  "nodegoat": {
+    "known": 13,
+    "found": 6,
+    "recall": 0.46153846153846156,
+    "reported": 13,
+    "missed": [
+      {
+        "path": "app/routes/profile.js",
+        "line": 59,
+        "name": "ReDoS"
+      },
+      {
+        "path": "app/routes/session.js",
+        "line": 64,
+        "name": "log injection"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 55,
+        "name": "benefits without admin check"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 63,
+        "name": "allocations IDOR"
+      },
+      {
+        "path": "server.js",
+        "line": 137,
+        "name": "template autoescape off"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 8,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 9,
+        "name": "hardcoded crypto key"
+      }
+    ],
+    "seconds": 31,
+    "problems": []
+  },
+  "dvna": {
+    "known": 14,
+    "found": 9,
+    "recall": 0.6428571428571428,
+    "reported": 13,
+    "missed": [
+      {
+        "path": "core/appHandler.js",
+        "line": 209,
+        "name": "user records exposed by API"
+      },
+      {
+        "path": "routes/app.js",
+        "line": 42,
+        "name": "admin API without role check"
+      },
+      {
+        "path": "server.js",
+        "line": 24,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 20,
+        "name": "reflected XSS"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 50,
+        "name": "stored XSS"
+      }
+    ],
+    "seconds": 29,
+    "problems": []
+  }
+}

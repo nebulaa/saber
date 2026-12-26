@@ -49,7 +49,7 @@ export function cloneTarget(dir: string, dest: string): { prefix: string; origin
 }
 
 /** A local path as a remote would run that repository's hooks on push. */
-export const networkRemote = (url: string | undefined) => !!url && /^(https:\/\/|ssh:\/\/|[\w.-]+@[\w.-]+:)[^\s]+$/.test(url) && !/(\/\/|@)-/.test(url);
+export const networkRemote = (url: string | undefined) => !!url && /^(https:\/\/|ssh:\/\/|[\w.-]+@[\w.-]+:)[!-~]+$/.test(url) && !/(\/\/|@)-/.test(url);
 
 function resolveTag(repo: string, ref: string): string | undefined {
   try {

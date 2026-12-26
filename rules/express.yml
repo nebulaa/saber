@@ -74,6 +74,11 @@ rules:
               - pattern: $C.deleteMany($Q, ...)
               - pattern: $C.remove($Q, ...)
               - pattern: $C.count($Q, ...)
+          # Feeding a hash is not a database update.
+          - pattern-not: createHash(...).update(...)
+          - pattern-not: createHmac(...).update(...)
+          - pattern-not: $C.createHash(...).update(...)
+          - pattern-not: $C.createHmac(...).update(...)
           - focus-metavariable: $Q
 
   - id: saber-js-where-injection
