@@ -1,0 +1,853 @@
+{
+  "benchmark-java": {
+    "dev": {
+      "categories": {
+        "pathtraver": {
+          "tp": 58,
+          "fp": 61,
+          "fn": 2,
+          "tn": 11
+        },
+        "trustbound": {
+          "tp": 37,
+          "fp": 11,
+          "fn": 7,
+          "tn": 10
+        },
+        "cmdi": {
+          "tp": 64,
+          "fp": 49,
+          "fn": 0,
+          "tn": 15
+        },
+        "sqli": {
+          "tp": 132,
+          "fp": 31,
+          "fn": 6,
+          "tn": 85
+        },
+        "weakrand": {
+          "tp": 113,
+          "fp": 0,
+          "fn": 0,
+          "tn": 135
+        },
+        "ldapi": {
+          "tp": 15,
+          "fp": 14,
+          "fn": 0,
+          "tn": 2
+        },
+        "xss": {
+          "tp": 113,
+          "fp": 64,
+          "fn": 7,
+          "tn": 38
+        },
+        "securecookie": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 0,
+          "tn": 18
+        },
+        "crypto": {
+          "tp": 65,
+          "fp": 14,
+          "fn": 0,
+          "tn": 42
+        },
+        "hash": {
+          "tp": 41,
+          "fp": 0,
+          "fn": 21,
+          "tn": 58
+        },
+        "xpathi": {
+          "tp": 10,
+          "fp": 3,
+          "fn": 0,
+          "tn": 5
+        }
+      },
+      "recall": 0.9389204545454546,
+      "falsePositiveRate": 0.3708708708708709,
+      "precision": 0.7279735682819384,
+      "score": 0.5305186709290234
+    },
+    "holdout": {
+      "categories": {
+        "pathtraver": {
+          "tp": 69,
+          "fp": 54,
+          "fn": 4,
+          "tn": 9
+        },
+        "hash": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 19,
+          "tn": 49
+        },
+        "crypto": {
+          "tp": 65,
+          "fp": 13,
+          "fn": 0,
+          "tn": 47
+        },
+        "cmdi": {
+          "tp": 62,
+          "fp": 45,
+          "fn": 0,
+          "tn": 16
+        },
+        "xss": {
+          "tp": 120,
+          "fp": 63,
+          "fn": 6,
+          "tn": 44
+        },
+        "ldapi": {
+          "tp": 12,
+          "fp": 13,
+          "fn": 0,
+          "tn": 3
+        },
+        "weakrand": {
+          "tp": 105,
+          "fp": 0,
+          "fn": 0,
+          "tn": 140
+        },
+        "sqli": {
+          "tp": 123,
+          "fp": 29,
+          "fn": 11,
+          "tn": 87
+        },
+        "trustbound": {
+          "tp": 35,
+          "fp": 9,
+          "fn": 4,
+          "tn": 13
+        },
+        "securecookie": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 0,
+          "tn": 13
+        },
+        "xpathi": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1,
+          "tn": 12
+        }
+      },
+      "recall": 0.9367088607594937,
+      "falsePositiveRate": 0.34294385432473445,
+      "precision": 0.7466367713004485,
+      "score": 0.577950935437788
+    },
+    "devMedium": {
+      "categories": {
+        "pathtraver": {
+          "tp": 49,
+          "fp": 26,
+          "fn": 11,
+          "tn": 46
+        },
+        "trustbound": {
+          "tp": 37,
+          "fp": 11,
+          "fn": 7,
+          "tn": 10
+        },
+        "cmdi": {
+          "tp": 60,
+          "fp": 13,
+          "fn": 4,
+          "tn": 51
+        },
+        "sqli": {
+          "tp": 132,
+          "fp": 31,
+          "fn": 6,
+          "tn": 85
+        },
+        "weakrand": {
+          "tp": 113,
+          "fp": 0,
+          "fn": 0,
+          "tn": 135
+        },
+        "ldapi": {
+          "tp": 13,
+          "fp": 6,
+          "fn": 2,
+          "tn": 10
+        },
+        "xss": {
+          "tp": 110,
+          "fp": 17,
+          "fn": 10,
+          "tn": 85
+        },
+        "securecookie": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 0,
+          "tn": 18
+        },
+        "crypto": {
+          "tp": 65,
+          "fp": 14,
+          "fn": 0,
+          "tn": 42
+        },
+        "hash": {
+          "tp": 41,
+          "fp": 0,
+          "fn": 21,
+          "tn": 58
+        },
+        "xpathi": {
+          "tp": 10,
+          "fp": 3,
+          "fn": 0,
+          "tn": 5
+        }
+      },
+      "recall": 0.9133522727272727,
+      "falsePositiveRate": 0.1816816816816817,
+      "precision": 0.8416230366492147,
+      "score": 0.679478861065684
+    },
+    "holdoutMedium": {
+      "categories": {
+        "pathtraver": {
+          "tp": 60,
+          "fp": 16,
+          "fn": 13,
+          "tn": 47
+        },
+        "hash": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 19,
+          "tn": 49
+        },
+        "crypto": {
+          "tp": 65,
+          "fp": 13,
+          "fn": 0,
+          "tn": 47
+        },
+        "cmdi": {
+          "tp": 55,
+          "fp": 17,
+          "fn": 7,
+          "tn": 44
+        },
+        "xss": {
+          "tp": 110,
+          "fp": 13,
+          "fn": 16,
+          "tn": 94
+        },
+        "ldapi": {
+          "tp": 11,
+          "fp": 1,
+          "fn": 1,
+          "tn": 15
+        },
+        "weakrand": {
+          "tp": 105,
+          "fp": 0,
+          "fn": 0,
+          "tn": 140
+        },
+        "sqli": {
+          "tp": 123,
+          "fp": 29,
+          "fn": 11,
+          "tn": 87
+        },
+        "trustbound": {
+          "tp": 35,
+          "fp": 9,
+          "fn": 4,
+          "tn": 13
+        },
+        "securecookie": {
+          "tp": 23,
+          "fp": 0,
+          "fn": 0,
+          "tn": 13
+        },
+        "xpathi": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 1,
+          "tn": 12
+        }
+      },
+      "recall": 0.8987341772151899,
+      "falsePositiveRate": 0.14871016691957512,
+      "precision": 0.8670284938941656,
+      "score": 0.7489137905746657
+    },
+    "seconds": 40,
+    "problems": []
+  },
+  "benchmark-python": {
+    "dev": {
+      "categories": {
+        "pathtraver": {
+          "tp": 15,
+          "fp": 30,
+          "fn": 13,
+          "tn": 27
+        },
+        "sqli": {
+          "tp": 2,
+          "fp": 4,
+          "fn": 0,
+          "tn": 0
+        },
+        "xpathi": {
+          "tp": 18,
+          "fp": 23,
+          "fn": 12,
+          "tn": 42
+        },
+        "weakrand": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 0,
+          "tn": 113
+        },
+        "hash": {
+          "tp": 34,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 0,
+          "tn": 5
+        },
+        "redirect": {
+          "tp": 8,
+          "fp": 5,
+          "fn": 2,
+          "tn": 3
+        },
+        "trustbound": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 5,
+          "tn": 3
+        },
+        "codeinj": {
+          "tp": 10,
+          "fp": 18,
+          "fn": 0,
+          "tn": 0
+        },
+        "ldapi": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 2,
+          "tn": 7
+        },
+        "deserialization": {
+          "tp": 9,
+          "fp": 7,
+          "fn": 0,
+          "tn": 13
+        },
+        "xss": {
+          "tp": 8,
+          "fp": 9,
+          "fn": 5,
+          "tn": 22
+        },
+        "cmdi": {
+          "tp": 5,
+          "fp": 5,
+          "fn": 0,
+          "tn": 0
+        },
+        "xxe": {
+          "tp": 5,
+          "fp": 9,
+          "fn": 0,
+          "tn": 0
+        }
+      },
+      "recall": 0.8251121076233184,
+      "falsePositiveRate": 0.29846938775510207,
+      "precision": 0.6112956810631229,
+      "score": 0.3424928636728297
+    },
+    "holdout": {
+      "categories": {
+        "pathtraver": {
+          "tp": 26,
+          "fp": 20,
+          "fn": 11,
+          "tn": 26
+        },
+        "sqli": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 0,
+          "tn": 0
+        },
+        "xpathi": {
+          "tp": 13,
+          "fp": 27,
+          "fn": 8,
+          "tn": 43
+        },
+        "xxe": {
+          "tp": 3,
+          "fp": 11,
+          "fn": 0,
+          "tn": 0
+        },
+        "weakrand": {
+          "tp": 51,
+          "fp": 0,
+          "fn": 0,
+          "tn": 114
+        },
+        "hash": {
+          "tp": 37,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "tn": 10
+        },
+        "redirect": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 1,
+          "tn": 5
+        },
+        "trustbound": {
+          "tp": 7,
+          "fp": 3,
+          "fn": 3,
+          "tn": 6
+        },
+        "codeinj": {
+          "tp": 10,
+          "fp": 15,
+          "fn": 0,
+          "tn": 0
+        },
+        "ldapi": {
+          "tp": 7,
+          "fp": 2,
+          "fn": 2,
+          "tn": 4
+        },
+        "deserialization": {
+          "tp": 9,
+          "fp": 5,
+          "fn": 0,
+          "tn": 11
+        },
+        "xss": {
+          "tp": 11,
+          "fp": 10,
+          "fn": 7,
+          "tn": 17
+        },
+        "cmdi": {
+          "tp": 8,
+          "fp": 2,
+          "fn": 0,
+          "tn": 0
+        }
+      },
+      "recall": 0.8602620087336245,
+      "falsePositiveRate": 0.2849740932642487,
+      "precision": 0.6416938110749185,
+      "score": 0.3779919521767348
+    },
+    "devMedium": {
+      "categories": {
+        "pathtraver": {
+          "tp": 15,
+          "fp": 30,
+          "fn": 13,
+          "tn": 27
+        },
+        "sqli": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1,
+          "tn": 4
+        },
+        "xpathi": {
+          "tp": 18,
+          "fp": 23,
+          "fn": 12,
+          "tn": 42
+        },
+        "weakrand": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 0,
+          "tn": 113
+        },
+        "hash": {
+          "tp": 34,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 0,
+          "tn": 5
+        },
+        "redirect": {
+          "tp": 8,
+          "fp": 5,
+          "fn": 2,
+          "tn": 3
+        },
+        "trustbound": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 5,
+          "tn": 3
+        },
+        "codeinj": {
+          "tp": 6,
+          "fp": 10,
+          "fn": 4,
+          "tn": 8
+        },
+        "ldapi": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 2,
+          "tn": 7
+        },
+        "deserialization": {
+          "tp": 3,
+          "fp": 4,
+          "fn": 6,
+          "tn": 16
+        },
+        "xss": {
+          "tp": 8,
+          "fp": 9,
+          "fn": 5,
+          "tn": 22
+        },
+        "cmdi": {
+          "tp": 5,
+          "fp": 1,
+          "fn": 0,
+          "tn": 4
+        },
+        "xxe": {
+          "tp": 3,
+          "fp": 4,
+          "fn": 2,
+          "tn": 5
+        }
+      },
+      "recall": 0.7668161434977578,
+      "falsePositiveRate": 0.2372448979591837,
+      "precision": 0.6477272727272727,
+      "score": 0.4127309589109248
+    },
+    "holdoutMedium": {
+      "categories": {
+        "pathtraver": {
+          "tp": 26,
+          "fp": 20,
+          "fn": 11,
+          "tn": 26
+        },
+        "sqli": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 1,
+          "tn": 7
+        },
+        "xpathi": {
+          "tp": 13,
+          "fp": 27,
+          "fn": 8,
+          "tn": 43
+        },
+        "xxe": {
+          "tp": 2,
+          "fp": 6,
+          "fn": 1,
+          "tn": 5
+        },
+        "weakrand": {
+          "tp": 51,
+          "fp": 0,
+          "fn": 0,
+          "tn": 114
+        },
+        "hash": {
+          "tp": 37,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "tn": 10
+        },
+        "redirect": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 1,
+          "tn": 5
+        },
+        "trustbound": {
+          "tp": 7,
+          "fp": 3,
+          "fn": 3,
+          "tn": 6
+        },
+        "codeinj": {
+          "tp": 6,
+          "fp": 7,
+          "fn": 4,
+          "tn": 8
+        },
+        "ldapi": {
+          "tp": 7,
+          "fp": 2,
+          "fn": 2,
+          "tn": 4
+        },
+        "deserialization": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 1,
+          "tn": 16
+        },
+        "xss": {
+          "tp": 11,
+          "fp": 10,
+          "fn": 7,
+          "tn": 17
+        },
+        "cmdi": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 3,
+          "tn": 2
+        }
+      },
+      "recall": 0.8165938864628821,
+      "falsePositiveRate": 0.21502590673575128,
+      "precision": 0.6925925925925925,
+      "score": 0.5028205957553784
+    },
+    "seconds": 24,
+    "problems": []
+  },
+  "juice-shop": {
+    "known": 29,
+    "found": 12,
+    "recall": 0.4137931034482759,
+    "reported": 170,
+    "missed": [
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 80,
+        "name": "adminSectionChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 187,
+        "name": "scoreBoardChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 245,
+        "name": "web3SandboxChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 267,
+        "name": "tokenSaleChallenge"
+      },
+      {
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 306,
+        "name": "tokenSaleChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 124,
+        "name": "redirectCryptoCurrencyChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 125,
+        "name": "redirectCryptoCurrencyChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 126,
+        "name": "redirectCryptoCurrencyChallenge"
+      },
+      {
+        "path": "lib/insecurity.ts",
+        "line": 136,
+        "name": "redirectChallenge"
+      },
+      {
+        "path": "models/user.ts",
+        "line": 73,
+        "name": "weakPasswordChallenge"
+      },
+      {
+        "path": "routes/chat.ts",
+        "line": 180,
+        "name": "chatbotPromptInjectionChallenge"
+      },
+      {
+        "path": "routes/chat.ts",
+        "line": 185,
+        "name": "chatbotPromptInjectionChallenge"
+      },
+      {
+        "path": "routes/passkey.ts",
+        "line": 222,
+        "name": "passkeySignatureChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 376,
+        "name": "resetPasswordMortyChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 400,
+        "name": "changeProductChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 548,
+        "name": "registerAdminChallenge"
+      },
+      {
+        "path": "server.ts",
+        "line": 769,
+        "name": "exposedMetricsChallenge"
+      }
+    ],
+    "seconds": 30,
+    "problems": [
+      "opengrep partial: Syntax error at line /src/data/static/codefixes/chatbotPromptInjectionChallenge_1.ts:11:; Syntax error at line /src/data/static/codefixes/chatbotPromptInjectionChallenge_2_correct.ts:15:; Syntax error at line /src/data/static/codefixes/chatbotPromptInjectionChallenge_3.ts:15:; Syntax error at line /",
+      "bandit partial: test/files/decrypt.py: syntax error while parsing AST from file; test/files/decrypt_bruteforce.py: syntax error while parsing AST from file",
+      "skillspector partial: .ai/skills/add-reference: A local path-like reference does not match any bundled artifact, such as a file the skill writes at runtime.; .ai/skills/add-solution: A local path-like reference does not match any bundled artifact, such as a file the skill writes at runtime.; .ai/skills/create-m3-theme: A"
+    ]
+  },
+  "nodegoat": {
+    "known": 13,
+    "found": 6,
+    "recall": 0.46153846153846156,
+    "reported": 13,
+    "missed": [
+      {
+        "path": "app/routes/profile.js",
+        "line": 59,
+        "name": "ReDoS"
+      },
+      {
+        "path": "app/routes/session.js",
+        "line": 64,
+        "name": "log injection"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 55,
+        "name": "benefits without admin check"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 63,
+        "name": "allocations IDOR"
+      },
+      {
+        "path": "server.js",
+        "line": 137,
+        "name": "template autoescape off"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 8,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 9,
+        "name": "hardcoded crypto key"
+      }
+    ],
+    "seconds": 21,
+    "problems": []
+  },
+  "dvna": {
+    "known": 14,
+    "found": 9,
+    "recall": 0.6428571428571428,
+    "reported": 13,
+    "missed": [
+      {
+        "path": "core/appHandler.js",
+        "line": 209,
+        "name": "user records exposed by API"
+      },
+      {
+        "path": "routes/app.js",
+        "line": 42,
+        "name": "admin API without role check"
+      },
+      {
+        "path": "server.js",
+        "line": 24,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 20,
+        "name": "reflected XSS"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 50,
+        "name": "stored XSS"
+      }
+    ],
+    "seconds": 20,
+    "problems": []
+  }
+}
