@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { detect } from "./detect.ts";
+import { enrich, loadIntel } from "./intel.ts";
 import { snapshot, walk } from "./files.ts";
 import { merge, rank } from "./findings.ts";
 import { home, loadLock } from "./lock.ts";
@@ -37,7 +38,7 @@ export const targetKey = (t: Target) => (t.kind === "source" ? t.ref : `${t.kind
 
 export async function scan(
   tools: ToolAdapter[], input: string, options: ScanOptions = {}, progress: (r: ToolRun) => void = () => {},
-): Promise<{ runId: number; tools: ToolRun[]; findings: Finding[]; oversized: number; virtualenvs: number }> {
+): Promise<{ runId: number; target: string; tools: ToolRun[]; findings: Finding[]; oversized: number; virtualenvs: number }> {
   const startedAt = new Date().toISOString();
   const { target, files, lock, ctx, plan, oversized, virtualenvs } = prepare(tools, input, options);
   const work = join(home(), "runs", `${startedAt.replace(/[:.]/g, "-")}-${process.pid}`);
@@ -81,10 +82,17 @@ export async function scan(
         if (!cache.has(path)) cache.set(path, readFileSync(join(target.dir, path), "utf8").split("\n"));
         return cache.get(path)![line - 1] ?? "";
       },
-    ).map(rankByContext).sort((a, b) => rank(a.severity) - rank(b.severity));
+    ).map(rankByContext);
+    const { intel, problem } = await loadIntel(options.offline ?? false);
+    // Only advisories carry a CVE, so a run without any has nothing to rank.
+    if (problem && findings.some((f) => f.category === "dependency")) plan.uncovered.push(problem);
+    if (intel) plan.intel = intel.info;
+    const ranked = findings.map((f) => (intel ? enrich(f, intel) : f))
+      .sort((a, b) => Number(!!b.kev) - Number(!!a.kev) || rank(a.severity) - rank(b.severity) || (b.epss ?? 0) - (a.epss ?? 0));
     const runs = results.map((r) => r.run);
-    const runId = options.save === false ? 0 : openStore().saveRun(targetKey(target), startedAt, plan, runs, findings);
-    return { runId, tools: runs, findings, oversized, virtualenvs };
+    const runId = options.save === false ? 0 : openStore().saveRun(targetKey(target), startedAt, plan, runs, ranked,
+      results.flatMap((r) => (r.sbom ? [{ tool: r.run.tool, data: r.sbom }] : [])));
+    return { runId, target: targetKey(target), tools: runs, findings: ranked, oversized, virtualenvs };
   } finally {
     stopRelay();
     // The snapshot and raw tool output both quote source, including secrets.

@@ -152,6 +152,7 @@ const syft: ToolAdapter = {
   args: () => ["scan", "dir:/src", "-o", "cyclonedx-json=/out/sbom.cdx.json", "-q"],
   okExitCodes: [0],
   output: "sbom.cdx.json",
+  sbom: true,
   parse: (raw) => ({ findings: [], problems: JSON.parse(raw).components ? [] : ["SBOM has no components"] }),
 };
 
