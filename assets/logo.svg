@@ -1,26 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saber: a saber-toothed cat">
-  <defs>
-    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="70" y1="470" x2="440" y2="40">
-      <stop offset="0" stop-color="#d9480f"/>
-      <stop offset="0.45" stop-color="#f08c00"/>
-      <stop offset="0.75" stop-color="#fab005"/>
-      <stop offset="1" stop-color="#ffd43b"/>
-    </linearGradient>
-    <!-- black cuts through, so the mark works on light and dark pages -->
-    <mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-      <rect width="512" height="512" fill="#fff"/>
-      <path d="M108 130C102 98 114 82 134 84C150 86 164 98 172 112Q136 118 108 130ZM404 130C410 98 398 82 378 84C362 86 348 98 340 112Q376 118 404 130Z" fill="#000"/>
-      <!-- eyes -->
-      <path d="M128 200 228 240Q204 270 168 260Q138 244 128 200ZM384 200 284 240Q308 270 344 260Q374 244 384 200Z" fill="#000"/>
-      <!-- bridge, nose and mouth -->
-      <path d="M250 150h12l-2 92h-8ZM208 278Q256 268 304 278L268 318V334Q298 350 330 338L314 372Q256 348 198 372L182 338Q214 350 244 334V318Z" fill="#000"/>
-      <!-- gap around the fangs -->
-      <path d="M176 330 232 322C234 392 224 450 196 500C172 456 164 392 176 330ZM336 330 280 322C278 392 288 450 316 500C340 456 348 392 336 330Z" fill="#000" stroke="#000" stroke-width="16" stroke-linejoin="round"/>
-    </mask>
-  </defs>
-  <g fill="url(#gold)">
-    <path mask="url(#face)" d="M84 150C68 92 92 52 130 56C160 59 184 84 196 110Q256 92 316 110C328 84 352 59 382 56C420 52 444 92 428 150Q452 188 454 214L488 280 434 288 458 344 374 356C366 400 320 430 256 430C192 430 146 400 138 356L54 344 78 288 24 280 58 214Q60 188 84 150Z"/>
-    <!-- the two sabres -->
-    <path d="M182 334 226 328C228 390 218 442 196 488C178 446 172 390 182 334ZM330 334 286 328C284 390 294 442 316 488C334 446 340 390 330 334Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Saber logo: a saber-toothed cat in profile">
+<defs><linearGradient id="o" gradientUnits="userSpaceOnUse" x1="700" y1="300" x2="330" y2="780"><stop offset="0" stop-color="#d4742c"/><stop offset="1" stop-color="#a9491a"/></linearGradient></defs>
+<rect width="1024" height="1024" rx="160" fill="#0d0f12"/>
+<g transform="translate(512 512) scale(1.18) translate(-520 -522)">
+<path d="M322 250L450 314C540 300 638 322 696 376L722 430L796 506C782 524 766 536 746 542L720 514L692 506L716 488L746 486L690 434L668 394C622 358 556 340 476 344L508 378C452 358 404 334 372 300C366 336 376 378 418 414C372 414 340 384 328 346C318 316 318 282 322 250Z" fill="url(#o)"/>
+<path d="M236 436C268 390 306 366 352 352L362 382C324 396 286 424 240 466Z" fill="url(#o)"/>
+<path d="M536 408C580 402 622 422 658 460C628 452 606 458 586 450C568 442 550 424 536 408Z" fill="url(#o)"/>
+<path d="M636 470C590 480 572 538 606 580C640 620 694 620 734 594L762 562L738 546L712 566C682 588 646 582 626 556C606 530 608 498 636 470Z" fill="url(#o)"/>
+<path d="M640 588C664 600 692 602 718 594C694 668 628 744 540 800C600 724 636 656 640 588Z" fill="#e4d2ad"/>
+<path d="M728 590L766 578C764 642 728 700 668 732C706 684 724 640 728 590Z" fill="#e4d2ad"/>
+<path d="M404 438C380 492 352 524 312 548L364 534C358 582 338 612 308 632L360 624C350 664 368 690 398 700C432 678 468 678 494 704C516 726 524 756 518 794C556 740 554 690 518 650C484 616 442 608 398 630C408 610 412 590 410 566L386 580C406 540 414 492 404 438Z" fill="url(#o)"/>
+<path d="M472 428C438 462 420 500 426 540C458 552 480 578 484 620C496 580 490 546 462 516C454 486 458 458 472 428Z" fill="url(#o)"/>
+</g>
 </svg>
