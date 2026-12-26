@@ -6,6 +6,7 @@ import { merge, rank } from "./findings.ts";
 import { home, loadLock } from "./lock.ts";
 import { rankByContext } from "./noise.ts";
 import { makePlan } from "./plan.ts";
+import { startRelay } from "./relay.ts";
 import { runTool } from "./runner.ts";
 import { openStore } from "./store.ts";
 import { parseTarget, saveImage } from "./target.ts";
@@ -15,6 +16,8 @@ export interface ScanOptions {
   offline?: boolean;
   source?: string;
   scope?: string;
+  /** False for verification scans that must not become the latest run. */
+  save?: boolean;
 }
 
 export function prepare(tools: ToolAdapter[], input: string, options: ScanOptions = {}) {
@@ -40,6 +43,7 @@ export async function scan(
   const work = join(home(), "runs", `${startedAt.replace(/[:.]/g, "-")}-${process.pid}`);
   const dirs = { src: join(work, "src"), out: join(work, "out"), shared: join(work, "shared") };
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+  let stopRelay = () => {};
   try {
     const dropped = target.dir ? snapshot(target.dir, files, dirs.src) : [];
     if (target.kind === "image" && plan.steps.some((s) => s.action === "run")) saveImage(target.ref, dirs.src);
@@ -50,6 +54,8 @@ export async function scan(
         mkdirSync(dirname(join(dirs.src, name)), { recursive: true });
         writeFileSync(join(dirs.src, name), text);
       }
+
+    if (plan.steps.some((s) => s.action === "run")) stopRelay = startRelay(target, lock);
 
     const results: Awaited<ReturnType<typeof runTool>>[] = [];
     for (const stage of [...new Set(planned.map((t) => t.stage ?? 0))].sort((a, b) => a - b)) {
@@ -77,9 +83,10 @@ export async function scan(
       },
     ).map(rankByContext).sort((a, b) => rank(a.severity) - rank(b.severity));
     const runs = results.map((r) => r.run);
-    const runId = openStore().saveRun(targetKey(target), startedAt, plan, runs, findings);
+    const runId = options.save === false ? 0 : openStore().saveRun(targetKey(target), startedAt, plan, runs, findings);
     return { runId, tools: runs, findings };
   } finally {
+    stopRelay();
     // The snapshot and raw tool output both quote source, including secrets.
     rmSync(process.env.SABER_KEEP_RAW ? dirs.src : work, { recursive: true, force: true });
   }

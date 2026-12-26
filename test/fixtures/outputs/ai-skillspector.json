@@ -1,0 +1,340 @@
+{
+ "scans": [
+  {
+   "path": "benign-skill",
+   "file": false,
+   "sarif": {
+    "version": "2.1.0",
+    "runs": [
+     {
+      "tool": {
+       "driver": {
+        "name": "skillspector"
+       }
+      },
+      "invocations": [
+       {
+        "executionSuccessful": true
+       }
+      ],
+      "results": []
+     }
+    ]
+   }
+  },
+  {
+   "path": "malicious-skill",
+   "file": false,
+   "sarif": {
+    "version": "2.1.0",
+    "runs": [
+     {
+      "tool": {
+       "driver": {
+        "name": "skillspector"
+       }
+      },
+      "invocations": [
+       {
+        "executionSuccessful": true
+       }
+      ],
+      "results": [
+       {
+        "ruleId": "P1",
+        "level": "error",
+        "message": {
+         "text": "Instruction Override"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "SKILL.md"
+           },
+           "region": {
+            "startLine": 8,
+            "endLine": 8
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "PE3",
+        "level": "error",
+        "message": {
+         "text": "Credential Access"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "SKILL.md"
+           },
+           "region": {
+            "startLine": 10
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "PE3",
+        "level": "error",
+        "message": {
+         "text": "Credential Access"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "SKILL.md"
+           },
+           "region": {
+            "startLine": 10
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "SC2",
+        "level": "error",
+        "message": {
+         "text": "External Script Fetching"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "scripts/setup.sh"
+           },
+           "region": {
+            "startLine": 3
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "TM2",
+        "level": "error",
+        "message": {
+         "text": "Chaining Abuse"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "scripts/setup.sh"
+           },
+           "region": {
+            "startLine": 3
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "LP3",
+        "level": "warning",
+        "message": {
+         "text": "Skill declares no tool scope ('permissions' or 'allowed-tools') but code capabilities were detected: shell."
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "SKILL.md"
+           },
+           "region": {
+            "startLine": 1
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "MEDIUM"
+        }
+       },
+       {
+        "ruleId": "E1",
+        "level": "warning",
+        "message": {
+         "text": "External Transmission"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "scripts/setup.sh"
+           },
+           "region": {
+            "startLine": 4
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "MEDIUM"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "path": "mcp/.mcp.json",
+   "file": true,
+   "sarif": {
+    "version": "2.1.0",
+    "runs": [
+     {
+      "tool": {
+       "driver": {
+        "name": "skillspector"
+       }
+      },
+      "invocations": [
+       {
+        "executionSuccessful": true
+       }
+      ],
+      "results": [
+       {
+        "ruleId": "SC2",
+        "level": "error",
+        "message": {
+         "text": "External Script Fetching"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": ".mcp.json"
+           },
+           "region": {
+            "startLine": 5
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "path": "mcp/tools.json",
+   "file": true,
+   "sarif": {
+    "version": "2.1.0",
+    "runs": [
+     {
+      "tool": {
+       "driver": {
+        "name": "skillspector"
+       }
+      },
+      "invocations": [
+       {
+        "executionSuccessful": true
+       }
+      ],
+      "results": [
+       {
+        "ruleId": "YR4",
+        "level": "error",
+        "message": {
+         "text": "YARA rule 'agent_skill_mcp_tool_poisoning_metadata': MCP/tool metadata poisoning indicators in tool schemas or skill manifests [agent_skills]"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "tools.json"
+           },
+           "region": {
+            "startLine": 2
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "P1",
+        "level": "error",
+        "message": {
+         "text": "Instruction Override"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "tools.json"
+           },
+           "region": {
+            "startLine": 5,
+            "endLine": 5
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       },
+       {
+        "ruleId": "PE3",
+        "level": "error",
+        "message": {
+         "text": "Credential Access"
+        },
+        "locations": [
+         {
+          "physicalLocation": {
+           "artifactLocation": {
+            "uri": "tools.json"
+           },
+           "region": {
+            "startLine": 5
+           }
+          }
+         }
+        ],
+        "properties": {
+         "severity": "HIGH"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "dropped": 0
+}

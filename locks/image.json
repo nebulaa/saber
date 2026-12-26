@@ -1,0 +1,8 @@
+{
+  "images": {
+    "grype": "ghcr.io/anchore/grype@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77",
+    "modelaudit": "ghcr.io/promptfoo/modelaudit@sha256:a60886acb2984e7f1afa753513b34a97c6c03e5b7ef4ac040785184c9a438249"
+  },
+  "files": {},
+  "repos": {}
+}

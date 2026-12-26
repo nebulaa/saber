@@ -1,0 +1,513 @@
+{
+ "clusterName": "kind-saber-scan-test",
+ "clusterCloudProvider": "",
+ "summaryDetails": {
+  "controls": {
+   "C-0002": {
+    "statusInfo": {
+     "status": "failed",
+     "subStatus": "w/exceptions"
+    },
+    "controlID": "C-0002",
+    "name": "Prevent containers from allowing command execution",
+    "status": "failed",
+    "resourceIDs": {},
+    "ResourceCounters": {
+     "passedResources": 74,
+     "failedResources": 2,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "subStatusCounters": {
+     "ignoredResources": 0,
+     "acknowledgedResources": 1
+    },
+    "score": 2.631579,
+    "complianceScore": 97.368416,
+    "scoreFactor": 5,
+    "category": {
+     "name": "Access control",
+     "id": "Cat-2"
+    },
+    "severity": "Medium"
+   },
+   "C-0005": {
+    "statusInfo": {
+     "status": "passed"
+    },
+    "controlID": "C-0005",
+    "name": "API server insecure port is enabled",
+    "status": "passed",
+    "resourceIDs": {},
+    "ResourceCounters": {
+     "passedResources": 1,
+     "failedResources": 0,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "subStatusCounters": {
+     "ignoredResources": 0,
+     "acknowledgedResources": 0
+    },
+    "score": 0,
+    "complianceScore": 100,
+    "scoreFactor": 9,
+    "category": {
+     "name": "Control plane",
+     "id": "Cat-1"
+    },
+    "severity": "Critical"
+   },
+   "C-0007": {
+    "statusInfo": {
+     "status": "failed",
+     "subStatus": "w/exceptions"
+    },
+    "controlID": "C-0007",
+    "name": "Roles with delete capabilities",
+    "status": "failed",
+    "resourceIDs": {},
+    "ResourceCounters": {
+     "passedResources": 56,
+     "failedResources": 20,
+     "skippedResources": 0,
+     "excludedResources": 0
+    },
+    "subStatusCounters": {
+     "ignoredResources": 0,
+     "acknowledgedResources": 17
+    },
+    "score": 26.31579,
+    "complianceScore": 73.68421,
+    "scoreFactor": 5,
+    "category": {
+     "name": "Access control",
+     "id": "Cat-2"
+    },
+    "severity": "Medium"
+   }
+  }
+ },
+ "scanCoverage": {
+  "failedGVRPulls": [
+   {
+    "gvr": "container.googleapis.com/v1/ClusterDescribe",
+    "error": "failed to get cloud provider, cluster: kind-saber-scan-test",
+    "controls": [
+     "C-0066",
+     "C-0067",
+     "C-0068"
+    ]
+   },
+   {
+    "gvr": "eks.amazonaws.com/v1/ClusterDescribe",
+    "error": "failed to get cloud provider, cluster: kind-saber-scan-test",
+    "controls": [
+     "C-0066",
+     "C-0067",
+     "C-0068"
+    ]
+   },
+   {
+    "gvr": "hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+    "error": "This control is scanned exclusively by the Kubescape operator, not the Kubescape CLI. Install the Kubescape operator:\n     https://kubescape.io/docs/install-operator/.",
+    "controls": [
+     "C-0069",
+     "C-0070"
+    ]
+   },
+   {
+    "gvr": "management.azure.com/v1/ClusterDescribe",
+    "error": "failed to get cloud provider, cluster: kind-saber-scan-test",
+    "controls": [
+     "C-0066"
+    ]
+   }
+  ],
+  "notEvaluatedControls": [
+   {
+    "controlID": "C-0069",
+    "missingGVRs": [
+     "hostdata.kubescape.cloud/v1beta0/KubeletInfo"
+    ]
+   },
+   {
+    "controlID": "C-0070",
+    "missingGVRs": [
+     "hostdata.kubescape.cloud/v1beta0/KubeletInfo"
+    ]
+   }
+  ],
+  "coverageScore": 86,
+  "evaluatedControls": 38,
+  "totalControls": 40,
+  "degraded": true,
+  "silentFailedGVRCount": 3
+ },
+ "results": [
+  {
+   "resourceID": "/kube-system/Deployment/coredns",
+   "controls": [
+    {
+     "controlID": "C-0042",
+     "name": "SSH server running inside container",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "rule-can-ssh-to-pod-v1",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "Low"
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1//Namespace/default",
+   "controls": [
+    {
+     "controlID": "C-0054",
+     "name": "Cluster internal networking",
+     "status": {
+      "status": "failed",
+      "subStatus": "w/exceptions"
+     },
+     "rules": [
+      {
+       "name": "internal-networking",
+       "status": "failed",
+       "subStatus": "",
+       "exception": [
+        {
+         "guid": "",
+         "name": "exclude-default-namespace-resources-2",
+         "attributes": {
+          "systemException": true
+         },
+         "policyType": "postureExceptionPolicy",
+         "actions": [
+          "alertOnly"
+         ],
+         "resources": [
+          {
+           "designatorType": "Attributes",
+           "attributes": {
+            "kind": "Namespace",
+            "name": "default"
+           }
+          }
+         ],
+         "posturePolicies": [
+          {
+           "frameworkName": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "severity": "Medium"
+    }
+   ]
+  },
+  {
+   "resourceID": "/v1/default/Pod/bad",
+   "controls": [
+    {
+     "controlID": "C-0012",
+     "name": "Applications credentials in configuration files",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "controlConfigurations": {
+        "sensitiveKeyNames": [
+         "aws_secret_access_key",
+         "azure_batchai_storage_key",
+         "azure_batch_key",
+         "secret",
+         "key",
+         "password",
+         "pwd",
+         "token",
+         "jwt",
+         "bearer",
+         "credential"
+        ],
+        "sensitiveKeyNamesAllowed": [],
+        "sensitiveValues": [
+         "BEGIN \\w+ PRIVATE KEY",
+         "PRIVATE KEY",
+         "eyJhbGciO",
+         "JWT",
+         "Bearer",
+         "_key_",
+         "_secret_",
+         "AKIA[0-9A-Z]{16}",
+         "ghp_[0-9A-Za-z]{36}",
+         "AIza[0-9A-Za-z\\-_]{35}",
+         "xox[baprs]-[0-9A-Za-z]{10,48}"
+        ],
+        "sensitiveValuesAllowed": []
+       },
+       "name": "rule-credentials-in-env-var",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "High"
+    },
+    {
+     "controlID": "C-0013",
+     "name": "Non-root containers",
+     "status": {
+      "status": "failed"
+     },
+     "rules": [
+      {
+       "name": "non-root-containers",
+       "status": "failed",
+       "subStatus": "",
+       "paths": [
+        {
+         "resourceID": "/v1/default/Pod/bad",
+         "fixPath": {
+          "path": "spec.containers[0].securityContext.runAsNonRoot",
+          "value": "true"
+         }
+        },
+        {
+         "resourceID": "/v1/default/Pod/bad",
+         "fixPath": {
+          "path": "spec.containers[0].securityContext.runAsGroup",
+          "value": "1000"
+         }
+        }
+       ]
+      }
+     ],
+     "severity": "Medium"
+    },
+    {
+     "controlID": "C-0014",
+     "name": "Access Kubernetes dashboard",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "rule-access-dashboard-wl-v1",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "Low"
+    },
+    {
+     "controlID": "C-0016",
+     "name": "Allow privilege escalation",
+     "status": {
+      "status": "failed"
+     },
+     "rules": [
+      {
+       "name": "rule-allow-privilege-escalation",
+       "status": "failed",
+       "subStatus": "",
+       "paths": [
+        {
+         "resourceID": "/v1/default/Pod/bad",
+         "fixPath": {
+          "path": "spec.containers[0].securityContext.allowPrivilegeEscalation",
+          "value": "false"
+         }
+        },
+        {
+         "resourceID": "/v1/default/Pod/bad",
+         "fixPath": {
+          "path": "spec.containers[0].securityContext.privileged",
+          "value": "false"
+         }
+        }
+       ]
+      }
+     ],
+     "severity": "Medium"
+    },
+    {
+     "controlID": "C-0017",
+     "name": "Immutable container filesystem",
+     "status": {
+      "status": "failed"
+     },
+     "rules": [
+      {
+       "name": "immutable-container-filesystem",
+       "status": "failed",
+       "subStatus": "",
+       "paths": [
+        {
+         "resourceID": "/v1/default/Pod/bad",
+         "fixPath": {
+          "path": "spec.containers[0].securityContext.readOnlyRootFilesystem",
+          "value": "true"
+         }
+        }
+       ]
+      }
+     ],
+     "severity": "Low"
+    },
+    {
+     "controlID": "C-0020",
+     "name": "Mount service principal",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "alert-mount-potential-credentials-paths",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "Medium"
+    },
+    {
+     "controlID": "C-0030",
+     "name": "Ingress and Egress blocked",
+     "status": {
+      "status": "failed"
+     },
+     "rules": [
+      {
+       "name": "ingress-and-egress-blocked",
+       "status": "failed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "Medium"
+    },
+    {
+     "controlID": "C-0034",
+     "name": "Automatic mapping of service account",
+     "status": {
+      "status": "failed"
+     },
+     "rules": [
+      {
+       "name": "automount-service-account",
+       "status": "failed",
+       "subStatus": "",
+       "paths": [
+        {
+         "resourceID": "/v1/default/Pod/bad",
+         "fixPath": {
+          "path": "spec.automountServiceAccountToken",
+          "value": "false"
+         }
+        }
+       ]
+      }
+     ],
+     "severity": "Medium"
+    },
+    {
+     "controlID": "C-0038",
+     "name": "Host PID/IPC privileges",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "host-pid-ipc-privileges",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "High"
+    },
+    {
+     "controlID": "C-0041",
+     "name": "HostNetwork access",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "host-network-access",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "High"
+    },
+    {
+     "controlID": "C-0044",
+     "name": "Container hostPort",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "container-hostPort",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "Medium"
+    },
+    {
+     "controlID": "C-0045",
+     "name": "Writable hostPath mount",
+     "status": {
+      "status": "passed"
+     },
+     "rules": [
+      {
+       "name": "alert-rw-hostpath",
+       "status": "passed",
+       "subStatus": ""
+      }
+     ],
+     "severity": "High"
+    }
+   ]
+  }
+ ],
+ "resources": [
+  {
+   "resourceID": "/kube-system/Deployment/coredns",
+   "object": {
+    "kind": "Deployment",
+    "name": "coredns",
+    "namespace": "kube-system"
+   }
+  },
+  {
+   "resourceID": "/v1//Namespace/default",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Namespace",
+    "metadata": {
+     "name": "default"
+    }
+   }
+  },
+  {
+   "resourceID": "/v1/default/Pod/bad",
+   "object": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "metadata": {
+     "name": "bad",
+     "namespace": "default"
+    }
+   }
+  }
+ ]
+}

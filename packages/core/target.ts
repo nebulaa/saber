@@ -14,8 +14,8 @@ export function parseTarget(input: string, options: { source?: string; scope?: s
     dir = ref = realpathSync(ref);
     if (!statSync(dir).isDirectory()) throw new Error(`not a directory: ${ref}`);
   } else if (options.source) dir = realpathSync(options.source);
-  if (kind === "web" && !/^https?:\/\//i.test(ref)) throw new Error("web targets need an http or https URL");
-  if (kind === "web" && new URL(ref).username) throw new Error("do not put credentials in the URL");
+  if ((kind === "web" || kind === "llm") && !/^https?:\/\//i.test(ref)) throw new Error(`${kind} targets need an http or https URL`);
+  if ((kind === "web" || kind === "llm") && new URL(ref).username) throw new Error("do not put credentials in the URL");
   if (!ref || ref.startsWith("-")) throw new Error(`bad target: ${input}`);
   return { kind, ref, dir, scope: options.scope ? loadScope(options.scope, dir) : undefined };
 }

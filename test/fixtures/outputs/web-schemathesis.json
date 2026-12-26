@@ -1,0 +1,19 @@
+{
+ "schemathesis_version": "4.36.5",
+ "command": "st run /shared/openapi.json --url http://127.0.0.1:5071 -c not_a_server_error --exclude-method DELETE --rate-limit 200/s -n 50 --max-redirects 0 --generation-database none --report json --report-json-path /out/report.json --no-color",
+ "complete": true,
+ "stop_reason": "completed",
+ "failures": [
+  {
+   "type": "ServerError",
+   "code": "ST101",
+   "title": "Server error",
+   "severity": "critical",
+   "count": 1,
+   "operations": [
+    "GET /items"
+   ]
+  }
+ ],
+ "errors": []
+}

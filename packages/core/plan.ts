@@ -12,7 +12,7 @@ function forbidden(t: ToolAdapter, ctx: ToolContext): string | undefined {
   const { kind, ref, scope } = ctx.target;
   if (kind !== "web" && kind !== "llm") return;
   if (!scope) return "needs a scope file (--scope)";
-  if (kind === "web" && !inScope(ref, scope)) return "target is not in the scope file";
+  if (!inScope(ref, scope)) return "target is not in the scope file";
   if (level === "intrusive" && !scope.intrusive) return "scope file does not allow intrusive tests";
 }
 
@@ -36,6 +36,7 @@ export function makePlan(tools: ToolAdapter[], ctx: ToolContext & { fingerprint:
       uncovered.push(`dependencies declared without a lockfile: ${fp.unlocked.join(", ")}`);
     uncovered.push("running systems (web, image, cloud, LLM) are separate targets and are not covered by a source scan");
   }
+  if (kind === "k8s") uncovered.push("node and control-plane host settings (need the Kubescape operator or kube-bench)");
   if (kind === "web") uncovered.push("pages behind a login are only tested if the tool can reach them without one");
 
   const stable = JSON.stringify({

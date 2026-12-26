@@ -18,7 +18,7 @@ export function merge(
   for (const { tool, domain, findings } of results) {
     for (const raw of findings) {
       const f = raw.cwe && SAME_AS[raw.cwe] ? { ...raw, cwe: SAME_AS[raw.cwe] } : raw;
-      const what = f.package ? `${f.package.name}@${f.package.version}:${f.ruleId}` : (f.cwe ?? `${tool}:${f.ruleId}`);
+      const what = f.package ? `${f.package.name}@${f.package.version}:${f.ruleId}` : f.category === "dast" ? `${f.cwe}:${f.ruleId}` : (f.cwe ?? `${tool}:${f.ruleId}`);
       const key = [f.category, f.path, f.line ?? "", what].join("|");
       const prev = merged.get(key);
       if (prev) {
@@ -35,7 +35,7 @@ export function merge(
   );
   for (const f of sorted) {
     const text = f.line && !f.package ? lineOf(f.path, f.line).trim() : "";
-    const basis = [f.category, f.path, f.package ? `${f.package.name}@${f.package.version}:${f.ruleId}` : (f.cwe ?? f.ruleId), text].join("|");
+    const basis = [f.category, f.path, f.package ? `${f.package.name}@${f.package.version}:${f.ruleId}` : f.category === "dast" ? f.ruleId : (f.cwe ?? f.ruleId), text].join("|");
     // Identical lines in one file are told apart by order of appearance.
     const n = seen.get(basis) ?? 0;
     seen.set(basis, n + 1);

@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { dashboard } from "./dashboard.ts";
+import { fix } from "./fix.ts";
 import { opencodeBackend } from "../agent/opencode.ts";
 import { review, selectChunks } from "../agent/review.ts";
 import { triageable, triageFinding } from "../agent/triage.ts";
@@ -23,6 +25,8 @@ saber scan <target>              run the scanners
 saber triage [--run N]           have the model judge findings (sends code to it)
 saber review [--run N]           have the model look for logic flaws (sends source files)
 saber findings [--run N]         list findings
+saber fix [id...] [--pr]         fix findings on a new branch; --pr opens a draft PR
+saber dashboard                  local web UI for results (read-only)
 saber tools pull                 download pinned scanners and rules
 saber doctor                     check what can run here
 
@@ -32,6 +36,8 @@ saber doctor                     check what can run here
   --severity <level>     show this level and above (default: low)
   --fail-on <level>      exit 2 at this level and above (default: high)
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
+  --no-llm               fix only what needs no model
+  --port <n>             dashboard port (default: 4411)
   --model <id>           OpenCode model (default: claude-agent/sonnet)
   --json                 machine-readable output
 
@@ -49,6 +55,9 @@ const { values: opt, positionals } = parseArgs({
     limit: { type: "string", default: "25" },
     model: { type: "string" },
     run: { type: "string" },
+    pr: { type: "boolean", default: false },
+    port: { type: "string", default: "4411" },
+    "no-llm": { type: "boolean", default: false },
     help: { type: "boolean", default: false },
   },
 });
@@ -181,6 +190,20 @@ async function main(): Promise<number> {
       const added = store.addFindings(run.id, found.filter((f) => !known.has(`${f.path}|${f.line}|${f.cwe}`)));
       out(`${added} new finding(s) from AI review (model opinions, check them), ${r.rejected} rejected for bad citations, ${r.failed} chunk(s) failed, ${chunks.length - Math.min(limit, chunks.length)} not reviewed`);
       return r.failed ? 4 : 0;
+    }
+    case "fix": {
+      const { run, findings } = lastRun();
+      const limit = Number(opt.limit);
+      if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
+      return fix(TOOLS, run, findings, {
+        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, log, out,
+        backend: opt["no-llm"] ? undefined : opencodeBackend(opt.model),
+      });
+    }
+    case "dashboard": {
+      const port = Number(opt.port);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be between 1 and 65535");
+      return dashboard(port);
     }
     case "tools": {
       if (arg !== "pull") throw new Error("usage: saber tools pull");

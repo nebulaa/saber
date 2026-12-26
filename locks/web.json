@@ -1,0 +1,15 @@
+{
+  "images": {
+    "noir": "ghcr.io/owasp-noir/noir@sha256:98a4d0e90fd424fd8469f9610cbbec4490b683cebaf5d6a978591785892cda29",
+    "zap": "ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c",
+    "nuclei": "projectdiscovery/nuclei@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb",
+    "schemathesis": "schemathesis/schemathesis@sha256:99257264f68626e01d55a07478fc8a58f4f6a4a09d1899c1ddc5a98fb3239ba4"
+  },
+  "files": {},
+  "repos": {
+    "nuclei-templates": {
+      "url": "https://github.com/projectdiscovery/nuclei-templates.git",
+      "commit": "e7a2f7f0267cc447568b0463bf398a85685e6793"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+ "issues": [
+  {
+   "message": "Found REDUCE opcode invoking dangerous global: os.system",
+   "severity": "critical",
+   "location": "/src/unsafe/model.pkl (pos 21)",
+   "details": {
+    "pickle_source": "/src/unsafe/model.pkl",
+    "opcode": "REDUCE",
+    "module": "os",
+    "name": "system",
+    "import_reference": "os.system",
+    "global_position": 0,
+    "opcode_position": 21,
+    "function": "system",
+    "associated_global": "os.system",
+    "pickle_rule_code": "DANGEROUS_CALL"
+   },
+   "timestamp": 1798247024.816219,
+   "type": "pickle_check",
+   "rule_code": "S201"
+  },
+  {
+   "message": "Raw pickle content references dangerous helper: os.system",
+   "severity": "critical",
+   "location": "/src/unsafe/model.pkl",
+   "details": {
+    "pattern": "os.system",
+    "source": "bounded_raw_pickle_window",
+    "associated_global": "os.system"
+   },
+   "timestamp": 1798247024.817551,
+   "type": "pickle_check",
+   "rule_code": "S201"
+  }
+ ],
+ "has_errors": false,
+ "files_scanned": 2,
+ "success": true
+}

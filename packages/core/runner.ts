@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { assetPath, assetProblem, imageProblem, type Lock } from "./lock.ts";
+import { assetPath, assetProblem, home, imageProblem, type Lock } from "./lock.ts";
 import { isLoopback } from "./target.ts";
 import type { PlanStep, RawFinding, ToolAdapter, ToolContext, ToolRun } from "./types.ts";
 
@@ -35,13 +35,19 @@ export function dockerArgs(t: ToolAdapter, step: PlanStep, ctx: ToolContext, loc
   const host = (t.hostMounts?.(ctx) ?? []).flatMap(([from, to]) => ["-v", `${from}:${to}:ro`]);
   // By name only: values never appear in the process list.
   const env = (t.env ?? []).filter((k) => process.env[k] !== undefined).flatMap((k) => ["-e", k]);
-  const network = t.network !== "target" ? t.network : ctx.target.kind === "web" && isLoopback(ctx.target.ref) ? "host" : "bridge";
+  const network = t.network !== "target" ? t.network : (ctx.target.kind === "web" || ctx.target.kind === "llm") && isLoopback(ctx.target.ref) ? "host" : "bridge";
+  const cache: string[] = [];
+  if (t.cache) {
+    const from = join(home(), "cache", t.cache.name);
+    mkdirSync(from, { recursive: true, mode: 0o700 }); // or Docker creates it as root
+    cache.push("-v", `${from}:/cache${t.cache.write ? "" : ":ro"}`);
+  }
   return [
     "run", "--rm", "--name", name, "--pull", "never",
     "--network", network, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-    "--read-only", "--tmpfs", "/tmp:rw,exec,size=2g", "--pids-limit", "1024", "--memory", "4g",
+    "--read-only", "--tmpfs", "/tmp:rw,exec,size=2g,mode=1777", "--pids-limit", "1024", "--memory", "4g",
     "--user", `${process.getuid!()}:${process.getgid!()}`, "-e", "HOME=/tmp", "-w", "/tmp", ...env,
-    "-v", `${dirs.src}:/src:ro`, "-v", `${dirs.out}:/out`, ...(dirs.shared ? ["-v", `${dirs.shared}:/shared`] : []), ...mounts, ...host,
+    "-v", `${dirs.src}:/src:ro`, "-v", `${dirs.out}:/out`, ...(dirs.shared ? ["-v", `${dirs.shared}:/shared`] : []), ...mounts, ...host, ...cache,
     ...(t.entrypoint !== undefined ? ["--entrypoint", t.entrypoint] : []),
     step.image!, ...step.args!,
   ];

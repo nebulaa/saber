@@ -1,0 +1,4 @@
+{"template-id": "laravel-env", "url": "http://127.0.0.1:5071", "matched-at": "http://127.0.0.1:5071/.env", "info": {"name": "Laravel - Sensitive Information Disclosure", "severity": "high", "classification": {"cve-id": null, "cwe-id": ["cwe-522"], "cvss-metrics": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:L", "cvss-score": 8.3}}}
+{"template-id": "tech-detect", "matcher-name": "python", "url": "http://127.0.0.1:5071", "matched-at": "http://127.0.0.1:5071", "info": {"name": "Wappalyzer Technology Detection", "severity": "info"}}
+{"template-id": "http-missing-security-headers", "matcher-name": "strict-transport-security", "url": "http://127.0.0.1:5071", "matched-at": "http://127.0.0.1:5071", "info": {"name": "HTTP Missing Security Headers", "severity": "info", "classification": {"cve-id": null, "cwe-id": ["cwe-693"]}}}
+{"saberDone": true}

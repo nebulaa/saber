@@ -1,0 +1,70 @@
+{
+ "version": "2.1.0",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "kingfisher",
+     "semanticVersion": "2.25.0",
+     "fullName": "Kingfisher 2.25.0",
+     "informationUri": "https://github.com/mongodb/kingfisher",
+     "downloadUri": "https://github.com/mongodb/kingfisher",
+     "shortDescription": {
+      "text": "MongoDB's blazingly fast and accurate secret scanning, validation, blast radius mapping, and secret revocation tool"
+     },
+     "rules": [
+      {
+       "id": "betterleaks.github-pat",
+       "shortDescription": {
+        "text": "GITHUB-PAT => [BETTERLEAKS.GITHUB-PAT]"
+       },
+       "fullDescription": {
+        "text": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure."
+       },
+       "help": {
+        "text": "https://github.com/betterleaks/betterleaks/blob/bc75d2b1c15aa90276023ec7fd4c61ef5853af76/config/betterleaks.toml#L5373-L5460\nhttps://docs.github.com/en/rest/credentials/revoke\nhttps://docs.github.com/en/rest/users/users#get-the-authenticated-user"
+       }
+      }
+     ]
+    }
+   },
+   "results": [
+    {
+     "ruleId": "betterleaks.github-pat",
+     "message": {
+      "text": "GITHUB-PAT => [BETTERLEAKS.GITHUB-PAT] matched /tmp/layers/301458a5c816.tar!app/config.py"
+     },
+     "kind": "review",
+     "level": "error",
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/tmp/layers/301458a5c816.tar!app/config.py"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 17,
+         "endLine": 1,
+         "endColumn": 57,
+         "snippet": {
+          "text": "[REDACTED:d9e3d5d9]"
+         }
+        }
+       },
+       "properties": {
+        "description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+        "entropy": "4.68",
+        "validation_outcome": "not_attempted",
+        "validation_status": "Not Attempted"
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "fingerprint": "4680647793601096011"
+     }
+    }
+   ]
+  }
+ ]
+}

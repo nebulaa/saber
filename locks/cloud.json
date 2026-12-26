@@ -1,0 +1,8 @@
+{
+  "images": {
+    "prowler": "prowlercloud/prowler@sha256:04538c3d4e52f7ec31317ed4f6e3869ab497a0ab8145ec76c480b25a0ab4f86f",
+    "kubescape": "quay.io/kubescape/kubescape-cli@sha256:48bf3e3c7e85062550ee15ef07b15f5bc21f4226f3811a64bca4e42f3dd15870"
+  },
+  "files": {},
+  "repos": {}
+}

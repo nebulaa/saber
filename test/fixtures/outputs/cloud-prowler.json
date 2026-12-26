@@ -1,0 +1,341 @@
+{
+ "errors": [],
+ "findings": [
+  {
+   "message": "Pod bad container c does not have a CPU limit configured.",
+   "metadata": {
+    "event_code": "core_cpu_limits_set",
+    "product": {
+     "name": "Prowler",
+     "uid": "prowler",
+     "vendor_name": "Prowler",
+     "version": "5.55.0"
+    },
+    "profiles": [
+     "container",
+     "datetime"
+    ],
+    "version": "1.5.0"
+   },
+   "severity_id": 3,
+   "severity": "Medium",
+   "status": "New",
+   "status_code": "FAIL",
+   "status_detail": "Pod bad container c does not have a CPU limit configured.",
+   "status_id": 1,
+   "unmapped": {
+    "related_url": "",
+    "categories": [
+     "resilience"
+    ],
+    "depends_on": [],
+    "related_to": [],
+    "additional_urls": [
+     "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    ],
+    "notes": "Limits should be tuned per workload and monitored.",
+    "compliance": {},
+    "scan_id": "01a2afe4-cc45-7e01-bf2e-b9aa777d300c",
+    "provider_uid": "kind-saber-scan-test",
+    "provider": "kubernetes"
+   },
+   "activity_name": "Create",
+   "activity_id": 1,
+   "finding_info": {
+    "analytic": {
+     "category": "core",
+     "name": "Pod containers have CPU limits set",
+     "type": "Rule",
+     "type_id": 1,
+     "uid": "core_cpu_limits_set"
+    },
+    "created_time": 1798247337,
+    "created_time_dt": "2026-12-26T01:08:57.029752",
+    "desc": "Ensure CPU limits are set for containers to prevent noisy neighbors and resource exhaustion.",
+    "title": "Pod containers have CPU limits set",
+    "types": [],
+    "uid": "prowler-kubernetes-core_cpu_limits_set-kind-saber-scan-test-namespace: default-bad"
+   },
+   "resources": [
+    {
+     "data": {},
+     "group": {
+      "name": "core"
+     },
+     "labels": [],
+     "name": "bad",
+     "namespace": "default",
+     "type": "KubernetesPod",
+     "uid": "0e9d0921-5408-4685-b24c-cc9380ce6172"
+    }
+   ],
+   "category_name": "Findings",
+   "category_uid": 2,
+   "class_name": "Detection Finding",
+   "class_uid": 2004,
+   "remediation": {
+    "desc": "Define CPU limits to bound a container's CPU usage and protect node stability.",
+    "references": [
+     "https://hub.prowler.com/check/core_cpu_limits_set"
+    ]
+   },
+   "risk_details": "Missing CPU limits can allow containers to consume unbounded CPU leading to performance issues.",
+   "time": 1798247337,
+   "time_dt": "2026-12-26T01:08:57.029752",
+   "type_uid": 200401,
+   "type_name": "Detection Finding: Create"
+  },
+  {
+   "message": "Pod coredns-7d764666f9-6hlm6 container coredns does not have a CPU limit configured.",
+   "metadata": {
+    "event_code": "core_cpu_limits_set",
+    "product": {
+     "name": "Prowler",
+     "uid": "prowler",
+     "vendor_name": "Prowler",
+     "version": "5.55.0"
+    },
+    "profiles": [
+     "container",
+     "datetime"
+    ],
+    "version": "1.5.0"
+   },
+   "severity_id": 3,
+   "severity": "Medium",
+   "status": "New",
+   "status_code": "FAIL",
+   "status_detail": "Pod coredns-7d764666f9-6hlm6 container coredns does not have a CPU limit configured.",
+   "status_id": 1,
+   "unmapped": {
+    "related_url": "",
+    "categories": [
+     "resilience"
+    ],
+    "depends_on": [],
+    "related_to": [],
+    "additional_urls": [
+     "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    ],
+    "notes": "Limits should be tuned per workload and monitored.",
+    "compliance": {},
+    "scan_id": "01a2afe4-cc45-7e01-bf2e-b9aa777d300c",
+    "provider_uid": "kind-saber-scan-test",
+    "provider": "kubernetes"
+   },
+   "activity_name": "Create",
+   "activity_id": 1,
+   "finding_info": {
+    "analytic": {
+     "category": "core",
+     "name": "Pod containers have CPU limits set",
+     "type": "Rule",
+     "type_id": 1,
+     "uid": "core_cpu_limits_set"
+    },
+    "created_time": 1798247337,
+    "created_time_dt": "2026-12-26T01:08:57.029752",
+    "desc": "Ensure CPU limits are set for containers to prevent noisy neighbors and resource exhaustion.",
+    "title": "Pod containers have CPU limits set",
+    "types": [],
+    "uid": "prowler-kubernetes-core_cpu_limits_set-kind-saber-scan-test-namespace: kube-system-coredns-7d764666f9-6hlm6"
+   },
+   "resources": [
+    {
+     "data": {},
+     "group": {
+      "name": "core"
+     },
+     "labels": [],
+     "name": "coredns-7d764666f9-6hlm6",
+     "namespace": "kube-system",
+     "type": "KubernetesPod",
+     "uid": "d1173aa1-6a85-44be-a19e-d754b6686f7b"
+    }
+   ],
+   "category_name": "Findings",
+   "category_uid": 2,
+   "class_name": "Detection Finding",
+   "class_uid": 2004,
+   "remediation": {
+    "desc": "Define CPU limits to bound a container's CPU usage and protect node stability.",
+    "references": [
+     "https://hub.prowler.com/check/core_cpu_limits_set"
+    ]
+   },
+   "risk_details": "Missing CPU limits can allow containers to consume unbounded CPU leading to performance issues.",
+   "time": 1798247337,
+   "time_dt": "2026-12-26T01:08:57.029752",
+   "type_uid": 200401,
+   "type_name": "Detection Finding: Create"
+  },
+  {
+   "message": "Pod coredns-7d764666f9-lwhst container coredns does not have a CPU limit configured.",
+   "metadata": {
+    "event_code": "core_cpu_limits_set",
+    "product": {
+     "name": "Prowler",
+     "uid": "prowler",
+     "vendor_name": "Prowler",
+     "version": "5.55.0"
+    },
+    "profiles": [
+     "container",
+     "datetime"
+    ],
+    "version": "1.5.0"
+   },
+   "severity_id": 3,
+   "severity": "Medium",
+   "status": "New",
+   "status_code": "FAIL",
+   "status_detail": "Pod coredns-7d764666f9-lwhst container coredns does not have a CPU limit configured.",
+   "status_id": 1,
+   "unmapped": {
+    "related_url": "",
+    "categories": [
+     "resilience"
+    ],
+    "depends_on": [],
+    "related_to": [],
+    "additional_urls": [
+     "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    ],
+    "notes": "Limits should be tuned per workload and monitored.",
+    "compliance": {},
+    "scan_id": "01a2afe4-cc45-7e01-bf2e-b9aa777d300c",
+    "provider_uid": "kind-saber-scan-test",
+    "provider": "kubernetes"
+   },
+   "activity_name": "Create",
+   "activity_id": 1,
+   "finding_info": {
+    "analytic": {
+     "category": "core",
+     "name": "Pod containers have CPU limits set",
+     "type": "Rule",
+     "type_id": 1,
+     "uid": "core_cpu_limits_set"
+    },
+    "created_time": 1798247337,
+    "created_time_dt": "2026-12-26T01:08:57.029752",
+    "desc": "Ensure CPU limits are set for containers to prevent noisy neighbors and resource exhaustion.",
+    "title": "Pod containers have CPU limits set",
+    "types": [],
+    "uid": "prowler-kubernetes-core_cpu_limits_set-kind-saber-scan-test-namespace: kube-system-coredns-7d764666f9-lwhst"
+   },
+   "resources": [
+    {
+     "data": {},
+     "group": {
+      "name": "core"
+     },
+     "labels": [],
+     "name": "coredns-7d764666f9-lwhst",
+     "namespace": "kube-system",
+     "type": "KubernetesPod",
+     "uid": "6b51e460-ac20-4169-8ff0-8628cec57308"
+    }
+   ],
+   "category_name": "Findings",
+   "category_uid": 2,
+   "class_name": "Detection Finding",
+   "class_uid": 2004,
+   "remediation": {
+    "desc": "Define CPU limits to bound a container's CPU usage and protect node stability.",
+    "references": [
+     "https://hub.prowler.com/check/core_cpu_limits_set"
+    ]
+   },
+   "risk_details": "Missing CPU limits can allow containers to consume unbounded CPU leading to performance issues.",
+   "time": 1798247337,
+   "time_dt": "2026-12-26T01:08:57.029752",
+   "type_uid": 200401,
+   "type_name": "Detection Finding: Create"
+  },
+  {
+   "message": "Pod kindnet-dzb48 regular containers have CPU limits configured.",
+   "metadata": {
+    "event_code": "core_cpu_limits_set",
+    "product": {
+     "name": "Prowler",
+     "uid": "prowler",
+     "vendor_name": "Prowler",
+     "version": "5.55.0"
+    },
+    "profiles": [
+     "container",
+     "datetime"
+    ],
+    "version": "1.5.0"
+   },
+   "severity_id": 3,
+   "severity": "Medium",
+   "status": "New",
+   "status_code": "PASS",
+   "status_detail": "Pod kindnet-dzb48 regular containers have CPU limits configured.",
+   "status_id": 1,
+   "unmapped": {
+    "related_url": "",
+    "categories": [
+     "resilience"
+    ],
+    "depends_on": [],
+    "related_to": [],
+    "additional_urls": [
+     "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    ],
+    "notes": "Limits should be tuned per workload and monitored.",
+    "compliance": {},
+    "scan_id": "01a2afe4-cc45-7e01-bf2e-b9aa777d300c",
+    "provider_uid": "kind-saber-scan-test",
+    "provider": "kubernetes"
+   },
+   "activity_name": "Create",
+   "activity_id": 1,
+   "finding_info": {
+    "analytic": {
+     "category": "core",
+     "name": "Pod containers have CPU limits set",
+     "type": "Rule",
+     "type_id": 1,
+     "uid": "core_cpu_limits_set"
+    },
+    "created_time": 1798247337,
+    "created_time_dt": "2026-12-26T01:08:57.029752",
+    "desc": "Ensure CPU limits are set for containers to prevent noisy neighbors and resource exhaustion.",
+    "title": "Pod containers have CPU limits set",
+    "types": [],
+    "uid": "prowler-kubernetes-core_cpu_limits_set-kind-saber-scan-test-namespace: kube-system-kindnet-dzb48"
+   },
+   "resources": [
+    {
+     "data": {},
+     "group": {
+      "name": "core"
+     },
+     "labels": [],
+     "name": "kindnet-dzb48",
+     "namespace": "kube-system",
+     "type": "KubernetesPod",
+     "uid": "352bda51-13eb-4322-8e71-9282004a9b20"
+    }
+   ],
+   "category_name": "Findings",
+   "category_uid": 2,
+   "class_name": "Detection Finding",
+   "class_uid": 2004,
+   "remediation": {
+    "desc": "Define CPU limits to bound a container's CPU usage and protect node stability.",
+    "references": [
+     "https://hub.prowler.com/check/core_cpu_limits_set"
+    ]
+   },
+   "risk_details": "Missing CPU limits can allow containers to consume unbounded CPU leading to performance issues.",
+   "time": 1798247337,
+   "time_dt": "2026-12-26T01:08:57.029752",
+   "type_uid": 200401,
+   "type_name": "Detection Finding: Create"
+  }
+ ]
+}

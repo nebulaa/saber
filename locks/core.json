@@ -1,5 +1,6 @@
 {
   "images": {
+    "relay": "alpine/socat@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e",
     "debian": "debian@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
     "bandit": "ghcr.io/pycqa/bandit/bandit@sha256:aa842134352f256ccbf7718bf12262af09b12c0f3cef0999eea66d0f58bff42b",
     "kingfisher": "ghcr.io/mongodb/kingfisher@sha256:0cea4e10983da24c95d44b7091ed0f9429997ddcbeda4939d5c674c6f1fb588b",

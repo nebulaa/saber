@@ -1,0 +1,133 @@
+{
+ "matches": [
+  {
+   "vulnerability": {
+    "id": "CVE-2023-2650",
+    "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2023-2650",
+    "namespace": "nvd:cpe",
+    "severity": "Medium",
+    "urls": [
+     "http://www.openwall.com/lists/oss-security/2023/05/30/1"
+    ],
+    "description": "Issue summary: Processing some specially crafted ASN.1 object identifiers or\ndata containing them may be very slow.\n\nImpact summary: Applications that use OBJ_o",
+    "fix": {
+     "versions": [],
+     "state": "unknown"
+    },
+    "risk": 42.389574999999994
+   },
+   "relatedVulnerabilities": [],
+   "artifact": {
+    "name": "libcrypto1.1",
+    "version": "1.1.1t-r2",
+    "type": "apk",
+    "locations": [
+     {
+      "path": "/lib/apk/db/installed",
+      "layerID": "sha256:9733ccc395133a067f01ee6e380003d80fe9f443673e0f992ae6a4a7860a872c",
+      "accessPath": "/lib/apk/db/installed",
+      "annotations": {
+       "evidence": "primary"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "vulnerability": {
+    "id": "CVE-2023-2650",
+    "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2023-2650",
+    "namespace": "nvd:cpe",
+    "severity": "Medium",
+    "urls": [
+     "http://www.openwall.com/lists/oss-security/2023/05/30/1"
+    ],
+    "description": "Issue summary: Processing some specially crafted ASN.1 object identifiers or\ndata containing them may be very slow.\n\nImpact summary: Applications that use OBJ_o",
+    "fix": {
+     "versions": [],
+     "state": "unknown"
+    },
+    "risk": 42.389574999999994
+   },
+   "relatedVulnerabilities": [],
+   "artifact": {
+    "name": "libssl1.1",
+    "version": "1.1.1t-r2",
+    "type": "apk",
+    "locations": [
+     {
+      "path": "/lib/apk/db/installed",
+      "layerID": "sha256:9733ccc395133a067f01ee6e380003d80fe9f443673e0f992ae6a4a7860a872c",
+      "accessPath": "/lib/apk/db/installed",
+      "annotations": {
+       "evidence": "primary"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "alertsByPackage": [
+  {
+   "package": {
+    "id": "3513633b2a219229",
+    "name": "zlib",
+    "version": "1.2.12-r3",
+    "type": "apk",
+    "architecture": "x86_64",
+    "locations": [
+     {
+      "path": "/lib/apk/db/installed",
+      "layerID": "sha256:9733ccc395133a067f01ee6e380003d80fe9f443673e0f992ae6a4a7860a872c",
+      "accessPath": "/lib/apk/db/installed",
+      "annotations": {
+       "evidence": "primary"
+      }
+     }
+    ],
+    "language": "",
+    "licenses": [
+     "Zlib"
+    ],
+    "cpes": [
+     "cpe:2.3:a:zlib:zlib:1.2.12-r3:*:*:*:*:*:*:*"
+    ],
+    "purl": "pkg:apk/alpine/zlib@1.2.12-r3?arch=x86_64&distro=alpine-3.14.10",
+    "upstreams": [
+     {
+      "name": "zlib"
+     }
+    ],
+    "metadataType": "ApkMetadata",
+    "metadata": {
+     "files": [
+      {
+       "path": "/lib"
+      },
+      {
+       "path": "/lib/libz.so.1"
+      },
+      {
+       "path": "/lib/libz.so.1.2.12"
+      }
+     ]
+    }
+   },
+   "alerts": [
+    {
+     "type": "distro-eol",
+     "message": "Package is from end-of-life distro: alpine 3.14.10",
+     "metadata": {
+      "name": "alpine",
+      "version": "3.14.10"
+     }
+    }
+   ]
+  }
+ ],
+ "distro": {
+  "name": "alpine",
+  "version": "3.14.10",
+  "idLike": []
+ }
+}

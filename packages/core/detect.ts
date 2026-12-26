@@ -12,7 +12,7 @@ const MANIFEST =
   /^(requirements.*\.txt|poetry\.lock|Pipfile\.lock|uv\.lock|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|go\.mod|Cargo\.lock|Gemfile\.lock|composer\.lock|pom\.xml|gradle\.lockfile|packages\.lock\.json)$/;
 /** Declares dependencies but pins nothing, so it cannot be checked alone. */
 const UNLOCKED = /^(package\.json|pyproject\.toml|Gemfile|Cargo\.toml|composer\.json)$/;
-const MODEL = /\.(pkl|pickle|pt|pth|bin|h5|keras|onnx|safetensors|joblib)$/i;
+export const MODEL = /\.(pkl|pickle|pt|pth|bin|h5|keras|onnx|safetensors|joblib)$/i;
 
 export function detect(root: string, files: string[]): Fingerprint & { unlocked: string[] } {
   const languages = new Set<string>();

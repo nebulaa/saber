@@ -1,5 +1,6 @@
 import { copyFileSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { MODEL } from "./detect.ts";
 import type { RawFinding } from "./types.ts";
 
 export const EXCLUDED_DIRS = new Set([".git", "node_modules", ".venv", "venv", "__pycache__"]);
@@ -10,6 +11,8 @@ const SCANNER_CONFIG =
 
 const MAX_FILE = 5 * 1024 * 1024;
 const MAX_FILES = 50_000;
+/** Model files are routinely large and only the model scanner needs to read them. */
+const MAX_MODEL = 2 * 1024 * 1024 * 1024;
 
 /** Regular files under root, relative paths, sorted. Symlinks are never followed. */
 export function walk(root: string): { files: string[]; skipped: string[] } {
@@ -22,8 +25,8 @@ export function walk(root: string): { files: string[]; skipped: string[] } {
         if (!EXCLUDED_DIRS.has(e.name)) visit(path);
       } else if (!e.isFile()) {
         skipped.push(`${path} (not a regular file)`);
-      } else if (lstatSync(join(root, path)).size > MAX_FILE) {
-        skipped.push(`${path} (over 5 MB)`);
+      } else if (lstatSync(join(root, path)).size > (MODEL.test(path) ? MAX_MODEL : MAX_FILE)) {
+        skipped.push(`${path} (too large)`);
       } else {
         files.push(path);
         if (files.length > MAX_FILES) throw new Error(`target has more than ${MAX_FILES} files`);

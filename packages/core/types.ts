@@ -87,6 +87,8 @@ export interface ToolAdapter {
   stage?: number;
   /** Names of host environment variables passed into the container, when set. */
   env?: string[];
+  /** A directory kept between scans, mounted at /cache. Only tools that read nothing from the target may write it. */
+  cache?: { name: string; write?: boolean };
   /** Read-only host paths, such as a kubeconfig. */
   hostMounts?(ctx: ToolContext): [from: string, to: string][];
   /** Files written into /src before the run, such as a scan plan. */
