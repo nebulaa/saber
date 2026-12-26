@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/logo.svg" alt="Saber logo" width="160" />
+  <img src="assets/logo.svg" alt="Saber logo: a saber-toothed cat" width="160" />
   <h1>Saber</h1>
   <p><strong>Deterministic scanners find it. Your model judges it. You merge the fix.</strong></p>
   <p>An open-source security suite for your terminal, covering code, dependencies, containers, web apps, models, agent skills and more.</p>

@@ -1,21 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saber">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saber: a saber-toothed cat">
   <defs>
-    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="70" y1="450" x2="440" y2="60">
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="70" y1="470" x2="440" y2="40">
       <stop offset="0" stop-color="#d9480f"/>
       <stop offset="0.45" stop-color="#f08c00"/>
       <stop offset="0.75" stop-color="#fab005"/>
       <stop offset="1" stop-color="#ffd43b"/>
     </linearGradient>
+    <!-- black cuts through, so the mark works on light and dark pages -->
+    <mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M108 130C102 98 114 82 134 84C150 86 164 98 172 112Q136 118 108 130ZM404 130C410 98 398 82 378 84C362 86 348 98 340 112Q376 118 404 130Z" fill="#000"/>
+      <!-- eyes -->
+      <path d="M128 200 228 240Q204 270 168 260Q138 244 128 200ZM384 200 284 240Q308 270 344 260Q374 244 384 200Z" fill="#000"/>
+      <!-- bridge, nose and mouth -->
+      <path d="M250 150h12l-2 92h-8ZM208 278Q256 268 304 278L268 318V334Q298 350 330 338L314 372Q256 348 198 372L182 338Q214 350 244 334V318Z" fill="#000"/>
+      <!-- gap around the fangs -->
+      <path d="M176 330 232 322C234 392 224 450 196 500C172 456 164 392 176 330ZM336 330 280 322C278 392 288 450 316 500C340 456 348 392 336 330Z" fill="#000" stroke="#000" stroke-width="16" stroke-linejoin="round"/>
+    </mask>
   </defs>
-  <!-- hexagon: the boundary the blade guards -->
-  <path d="M256 24 457 140v232L256 488 55 372V140Z" fill="none" stroke="url(#gold)" stroke-width="22" stroke-linejoin="round"/>
-  <g transform="translate(256 256) scale(0.8) translate(-250 -266)">
-  <!-- curved blade, tip at top right -->
-  <path d="M388 108C372 226 298 314 190 358L166 316C262 270 322 196 388 108Z" fill="url(#gold)"/>
-  <!-- guard -->
-  <path d="M132 290 214 404" stroke="url(#gold)" stroke-width="28" stroke-linecap="round" fill="none"/>
-  <!-- grip and pommel -->
-  <path d="M164 358 128 390" stroke="url(#gold)" stroke-width="34" stroke-linecap="round" fill="none"/>
-  <circle cx="115" cy="402" r="22" fill="url(#gold)"/>
+  <g fill="url(#gold)">
+    <path mask="url(#face)" d="M84 150C68 92 92 52 130 56C160 59 184 84 196 110Q256 92 316 110C328 84 352 59 382 56C420 52 444 92 428 150Q452 188 454 214L488 280 434 288 458 344 374 356C366 400 320 430 256 430C192 430 146 400 138 356L54 344 78 288 24 280 58 214Q60 188 84 150Z"/>
+    <!-- the two sabres -->
+    <path d="M182 334 226 328C228 390 218 442 196 488C178 446 172 390 182 334ZM330 334 286 328C284 390 294 442 316 488C334 446 340 390 330 334Z"/>
   </g>
 </svg>
