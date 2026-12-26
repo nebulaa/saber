@@ -16,7 +16,7 @@ const RULE_DIRS = ["c", "csharp", "go", "java", "javascript", "python", "scala"]
  * but ranked low. When both fire on a line, the merged finding takes the higher rank.
  */
 const PATTERN_ONLY =
-  /(python_sql_rule-hardcoded-sql-expression|python_deserialization_rule-(pickle|yaml-load)|java_inject_rule-(CommandInjection|LDAPInjection|SpotbugsPathTraversalAbsolute)|java_xss_rule-XSSReqParamToServletWriter|python_eval_rule-eval|python_exec_rule-(exec-used|subprocess-popen-shell-true)|python_xml_rule-(minidom|sax)|javascript_pathtraversal_rule-non-literal-fs-filename)$/;
+  /(python_sql_rule-hardcoded-sql-expression|python_deserialization_rule-(pickle|yaml-load)|java_inject_rule-(CommandInjection|LDAPInjection|SpotbugsPathTraversalAbsolute)|java_xss_rule-XSSReqParamToServletWriter|python_eval_rule-eval|python_exec_rule-(exec-used|subprocess-popen-shell-true|subprocess-call|start-process-with-no-shell)|python_xml_rule-(minidom|sax)|javascript_pathtraversal_rule-non-literal-fs-filename)$/;
 
 export const hasPom = (manifests: string[]) => manifests.some((m) => /(^|\/)pom\.xml$/.test(m));
 
@@ -37,7 +37,11 @@ const opengrep: ToolAdapter = {
   output: "results.sarif",
   parse(raw) {
     const parsed = parseSarif(raw, "sast");
-    for (const f of parsed.findings) if (PATTERN_ONLY.test(f.ruleId)) f.severity = "low";
+    for (const f of parsed.findings) {
+      if (PATTERN_ONLY.test(f.ruleId)) f.severity = "low";
+      // Every test suite asserts. Kept, but below the default display level.
+      if (f.ruleId.endsWith("python_assert_rule-assert-used")) f.severity = "info";
+    }
     return parsed;
   },
 };
@@ -65,7 +69,7 @@ const bandit: ToolAdapter = {
           ruleId: r.test_id,
           title: /^B10[567]$/.test(r.test_id) ? "Possible hardcoded password" : r.issue_text,
           // These fire on the call itself; the data-flow rules say whether input reaches it.
-          severity: /^B(102|301|307|31\d|506|60[0-9])$/.test(r.test_id) ? "low" : (r.issue_severity.toLowerCase() as Severity),
+          severity: r.test_id === "B101" ? "info" : /^B(102|301|307|31\d|506|60[0-9])$/.test(r.test_id) ? "low" : (r.issue_severity.toLowerCase() as Severity),
           // Bandit files unsafe YAML loading under input validation.
           cwe: r.test_id === "B506" ? "CWE-502" : r.issue_cwe?.id ? `CWE-${r.issue_cwe.id}` : undefined,
           path: relative(r.filename),
@@ -167,7 +171,16 @@ const checkov: ToolAdapter = {
     "terraform", "kubernetes", "cloudformation", "helm", "kustomize", "dockerfile", "bicep", "arm", "serverless"],
   okExitCodes: [0, 1],
   output: "results_sarif.sarif",
-  parse: (raw) => parseSarif(raw, "iac", () => "medium"),
+  parse(raw) {
+    const parsed = parseSarif(raw, "iac", () => "medium");
+    for (const f of parsed.findings) {
+      if (!f.ruleId.startsWith("CKV_DOCKER_")) continue;
+      f.category = "dockerfile";
+      // A missing HEALTHCHECK or a floating tag is hygiene.
+      if (f.ruleId === "CKV_DOCKER_2" || f.ruleId === "CKV_DOCKER_7") f.severity = "low";
+    }
+    return parsed;
+  },
 };
 
 const hadolint: ToolAdapter = {
@@ -185,6 +198,17 @@ const hadolint: ToolAdapter = {
   parse: (raw) => parseSarif(raw, "dockerfile", (r) => (r.level === "error" ? "medium" : r.level === "warning" ? "low" : "info")),
 };
 
+/**
+ * zizmor calls every unpinned action an error. A version tag can be moved, but is not in
+ * the same class as following a branch, so only the latter stays high.
+ */
+function zizmorSeverity(result: any): Severity {
+  if (result.ruleId === "zizmor/dependabot-cooldown") return "low";
+  const snippet: string = result.locations?.[0]?.physicalLocation?.region?.snippet?.text ?? "";
+  if (result.ruleId === "zizmor/unpinned-uses" && /@v?\d+(\.\d+)*["']?\s*(#.*)?$/.test(snippet.trim())) return "medium";
+  return ({ error: "high", warning: "medium", note: "low" } as Record<string, Severity>)[result.level] ?? "medium";
+}
+
 const zizmor: ToolAdapter = {
   targets: ["source"],
   id: "zizmor",
@@ -196,7 +220,7 @@ const zizmor: ToolAdapter = {
   okExitCodes: [0],
   output: "results.sarif",
   stdout: true,
-  parse: (raw) => parseSarif(raw, "ci"),
+  parse: (raw) => parseSarif(raw, "ci", zizmorSeverity),
 };
 
 export const TOOLS: ToolAdapter[] = [opengrep, bandit, kingfisher, osv, syft, checkov, hadolint, zizmor, ...IMAGE_TOOLS, ...WEB_TOOLS, ...AI_TOOLS, ...CLOUD_TOOLS];

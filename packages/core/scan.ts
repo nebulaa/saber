@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { loadLicensePolicy, parseLicenses, type LicensePolicy } from "../tools/license.ts";
 import { detect } from "./detect.ts";
 import { enrich, loadIntel } from "./intel.ts";
 import { snapshot, walk } from "./files.ts";
@@ -17,6 +18,8 @@ export interface ScanOptions {
   offline?: boolean;
   source?: string;
   scope?: string;
+  /** JSON licence policy outside the scanned directory. Amends the built-in lists. */
+  licensePolicy?: string;
   /** False for verification scans that must not become the latest run. */
   save?: boolean;
 }
@@ -30,7 +33,9 @@ export function prepare(tools: ToolAdapter[], input: string, options: ScanOption
   const plan = makePlan(tools, ctx, lock);
   if (skipped.length) plan.uncovered.push(`${skipped.length} file(s) not scanned: ${skipped.slice(0, 5).join(", ")}`);
   if (target.dir) plan.uncovered.push("git history, node_modules and virtualenvs are not scanned");
-  return { target, files, lock, ctx, plan, oversized: skipped.filter((s) => s.endsWith("(too large)")).length, virtualenvs: skipped.filter((s) => s.endsWith("(virtualenv)")).length };
+  // Reject a planted policy before any tool runs. The default needs no file.
+  const licensePolicy = loadLicensePolicy(options.licensePolicy, target.dir);
+  return { target, files, lock, ctx, plan, licensePolicy, oversized: skipped.filter((s) => s.endsWith("(too large)")).length, virtualenvs: skipped.filter((s) => s.endsWith("(virtualenv)")).length };
 }
 
 /** The key under which runs and verdicts for a target are stored. */
@@ -40,7 +45,7 @@ export async function scan(
   tools: ToolAdapter[], input: string, options: ScanOptions = {}, progress: (r: ToolRun) => void = () => {},
 ): Promise<{ runId: number; target: string; tools: ToolRun[]; findings: Finding[]; oversized: number; virtualenvs: number }> {
   const startedAt = new Date().toISOString();
-  const { target, files, lock, ctx, plan, oversized, virtualenvs } = prepare(tools, input, options);
+  const { target, files, lock, ctx, plan, licensePolicy, oversized, virtualenvs } = prepare(tools, input, options);
   const work = join(home(), "runs", `${startedAt.replace(/[:.]/g, "-")}-${process.pid}`);
   const dirs = { src: join(work, "src"), out: join(work, "out"), shared: join(work, "shared") };
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -68,6 +73,13 @@ export async function scan(
           return result;
         }),
       )));
+    }
+
+    const license = licenseCheck(tools, results, licensePolicy);
+    if (license) {
+      results.push(license);
+      plan.uncovered.push(...license.gaps);
+      progress(license.run);
     }
 
     const own: RawFinding[] = [...dropped, ...(target.dir ? suppressionMarkers(target.dir, ctx.fingerprint.iac.concat(ctx.fingerprint.dockerfiles)) : [])];
@@ -98,6 +110,48 @@ export async function scan(
     // The snapshot and raw tool output both quote source, including secrets.
     rmSync(process.env.SABER_KEEP_RAW ? dirs.src : work, { recursive: true, force: true });
   }
+}
+
+/**
+ * Apply the licence policy to every SBOM this run produced. A missing or unrecognised
+ * licence is listed as not covered, never treated as allowed. It does not make the run
+ * incomplete: most lockfiles record no licences, which would fail every such scan.
+ */
+function licenseCheck(
+  tools: ToolAdapter[], results: { run: ToolRun; sbom?: string }[], policy: LicensePolicy,
+): { run: ToolRun; findings: RawFinding[]; gaps: string[] } | undefined {
+  const applicable = results.filter((r) => {
+    const tool = tools.find((t) => t.id === r.run.tool);
+    return tool?.sbom && r.run.status !== "not-applicable" && r.run.status !== "skipped";
+  });
+  if (!applicable.length) return;
+  const started = Date.now();
+  const findings: RawFinding[] = [];
+  const problems: string[] = [];
+  let parsedOk = false;
+  for (const r of applicable) {
+    if (!r.sbom || r.run.status === "failed") {
+      problems.push(`${r.run.tool} produced no SBOM`);
+      continue;
+    }
+    try {
+      const parsed = parseLicenses(r.sbom, policy);
+      findings.push(...parsed.findings);
+      problems.push(...parsed.problems);
+      parsedOk = true;
+    } catch (e) {
+      problems.push(`${r.run.tool}: ${(e as Error).message}`);
+    }
+  }
+  const run: ToolRun = {
+    tool: "license",
+    domain: "supply-chain",
+    status: parsedOk ? "ran" : "failed",
+    detail: parsedOk ? undefined : problems.join("; ").slice(0, 300),
+    findings: findings.length,
+    ms: Date.now() - started,
+  };
+  return { run, findings, gaps: problems.map((p) => `licence check: ${p.slice(0, 300)}`) };
 }
 
 /** Checkov has no switch to disable inline skips, so they are surfaced instead. */

@@ -4,7 +4,7 @@ import { SEVERITIES, type Domain, type Finding, type RawFinding, type Severity }
 export const rank = (s: Severity) => SEVERITIES.indexOf(s);
 
 /** Tools name the same weakness with a parent or child CWE. */
-const SAME_AS: Record<string, string> = { "CWE-95": "CWE-94" };
+const SAME_AS: Record<string, string> = { "CWE-95": "CWE-94", "CWE-338": "CWE-330" };
 
 /**
  * Turn per-tool results into one list. Two tools reporting the same weakness on the

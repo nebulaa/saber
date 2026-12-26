@@ -31,12 +31,13 @@ th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: le
 th { font-size: 12px; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .badge { display: inline-block; padding: 0 7px; border: 1px solid currentColor; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.sev-critical, .s-failed, .v-true_positive { color: var(--red); }
-.sev-high, .s-partial, .s-skipped, .s-not-covered { color: var(--orange); }
+.sev-critical, .s-failed, .v-true_positive, .kev { color: var(--red); }
+.sev-high, .s-partial, .s-skipped, .s-not-covered, .d-accepted { color: var(--orange); }
 .sev-medium, .v-needs_review { color: var(--yellow); }
 .sev-low { color: var(--blue); }
 .sev-info, .s-not-applicable { color: var(--muted); }
-.s-ran, .v-false_positive { color: var(--green); }
+.s-ran, .v-false_positive, .d-false_positive { color: var(--green); }
+.decision + .decision { margin-top: 8px; }
 .warn { border: 1px solid var(--orange); border-left-width: 5px; border-radius: 4px; padding: 8px 12px; }
 .tabs, .pager { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 12px 0; text-transform: capitalize; }
 .pager { text-transform: none; }

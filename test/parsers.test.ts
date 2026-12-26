@@ -32,3 +32,14 @@ test("hardcoded password values never reach a title", () => {
   assert.equal(f.category, "secret");
   assert.doesNotMatch(f.title, /hunter2/);
 });
+
+test("a version-tag pin ranks below a branch, and assert checks are informational", () => {
+  const sarif = (ruleId: string, snippet: string) => JSON.stringify({ runs: [{ results: [{
+    ruleId, level: "error", message: { text: "m" },
+    locations: [{ physicalLocation: { artifactLocation: { uri: "a.yml" }, region: { startLine: 1, snippet: { text: snippet } } } }],
+  }] }] });
+  const severity = (tool: string, raw: string) => TOOLS.find((t) => t.id === tool)!.parse(raw, 0).findings[0].severity;
+  assert.equal(severity("zizmor", sarif("zizmor/unpinned-uses", "actions/checkout@v7")), "medium");
+  assert.equal(severity("zizmor", sarif("zizmor/unpinned-uses", "google/x@master")), "high");
+  assert.equal(severity("opengrep", sarif("rules.gitlab.python.assert.python_assert_rule-assert-used", "")), "info");
+});

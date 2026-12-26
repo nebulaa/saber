@@ -15,6 +15,11 @@ import { merge, rank } from "../core/findings.ts";
 import { groupDependencies } from "../core/group.ts";
 import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
 import { prepare, scan, targetKey } from "../core/scan.ts";
+import { loadView } from "../core/view.ts";
+import { toHtml } from "../export/report.ts";
+import { toSarif } from "../export/sarif.ts";
+import { toSbom } from "../export/sbom.ts";
+import { toVex } from "../export/vex.ts";
 import { openStore } from "../core/store.ts";
 import { SEVERITIES, type Finding, type Severity, type ToolRun } from "../core/types.ts";
 import { serve } from "../mcp/server.ts";
@@ -29,13 +34,16 @@ saber scan <target>              run the scanners
 saber triage [--run N]           have the model judge findings (sends code to it)
 saber review [--run N]           have the model look for logic flaws (sends source files)
 saber findings [--run N]         list findings
+saber report [--out <file>]      HTML report to hand to a customer or auditor
+saber sbom [--out <file>]        CycloneDX list of the components in a run
+saber export sarif|vex           SARIF for code scanning, or CycloneDX VEX
 saber accept <id> --reason <r>   accept a finding's risk (--expires 90d; --false-positive)
 saber revoke <id> --reason <r>   undo a decision
 saber baseline [--out <file>]    mark a run's findings as known, for --new-only
 saber fix [id...] [--pr]         fix findings on a new branch; --pr opens a draft PR
 saber dashboard                  local web UI for results (read-only)
 saber mcp --target <t> | --all   serve results to other apps over MCP (stdio, read-only)
-saber tools pull                 download pinned scanners and rules
+saber tools pull [group...]      download pinned scanners and rules (core image web ai cloud)
 saber doctor                     check what can run here
 
   --offline              skip tools that need the network
@@ -45,6 +53,7 @@ saber doctor                     check what can run here
   --reason <text>        accept, revoke: why
   --expires <when>       accept: 90d or YYYY-MM-DD (default 90d; false positives do not expire)
   --false-positive       accept: record it as not a real flaw
+  --license-policy <file>  amend the built-in licence lists; keep it outside the scanned code
   --scope <file>         JSON scope file authorizing tests of a live target
   --source <dir>         source of a web target, to discover its endpoints
   --severity <level>     show this level and above (default: low)
@@ -83,6 +92,7 @@ const { values: opt, positionals } = parseArgs({
     expires: { type: "string" },
     "false-positive": { type: "boolean", default: false },
     out: { type: "string" },
+    "license-policy": { type: "string" },
     help: { type: "boolean", default: false },
   },
 });
@@ -173,12 +183,13 @@ async function main(): Promise<number> {
     case "scan": {
       level(opt["fail-on"]);
       // Read the baseline first, so a bad one fails before a long scan.
-      const { target, ctx } = prepare(TOOLS, arg ?? ".", opt);
+      const options = { ...opt, licensePolicy: opt["license-policy"] };
+      const { target, ctx } = prepare(TOOLS, arg ?? ".", options);
       const baseline = opt.baseline
         ? loadBaselineFile(opt.baseline, ctx.target.dir)
         : opt["new-only"] ? openStore().baseline(targetKey(target)) : undefined;
       if (opt["new-only"] && !baseline) throw new Error("no baseline for this target; run `saber baseline` after a scan, or pass --baseline <file>");
-      const result = await scan(TOOLS, arg ?? ".", opt, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
+      const result = await scan(TOOLS, arg ?? ".", options, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
       const store = openStore();
       const run = store.run(result.runId)!;
       const verdict = gate(result.findings, {
@@ -212,6 +223,24 @@ async function main(): Promise<number> {
         : opt.expires ? parseExpiry(opt.expires) : kind === "accepted" ? parseExpiry("90d") : undefined;
       store.saveDecision(run.target, matches[0].fingerprint, { kind, reason, by: whoami(), at: new Date().toISOString(), expires });
       out(`${kind} ${matches[0].fingerprint}  ${one(matches[0].path)}${expires ? `; counts again after ${expires.slice(0, 10)}` : ""}`);
+      return 0;
+    }
+    case "report":
+    case "sbom":
+    case "export": {
+      if (command === "export" && arg !== "sarif" && arg !== "vex") throw new Error("usage: saber export sarif|vex [--out <file>]");
+      const view = loadView(opt.run ? Number(opt.run) : undefined);
+      const text = command === "report"
+        ? toHtml(view)
+        : `${JSON.stringify(command === "sbom" ? toSbom(view) : arg === "sarif" ? toSarif(view) : toVex(view), null, 2)}\n`;
+      // A report belongs in a file; the machine formats can be piped.
+      const file = opt.out ?? (command === "report" ? `saber-report-${view.run.id}.html` : undefined);
+      // Not through `out`, which would rewrite characters inside JSON strings.
+      if (!file) process.stdout.write(text);
+      else {
+        writeFileSync(file, text, { mode: 0o600 });
+        log(`wrote ${file} from run ${view.run.id} of ${one(view.run.target)}`);
+      }
       return 0;
     }
     case "baseline": {
@@ -300,8 +329,9 @@ async function main(): Promise<number> {
       return 0;
     }
     case "tools": {
-      if (arg !== "pull") throw new Error("usage: saber tools pull");
-      await pull(log);
+      if (arg !== "pull") throw new Error("usage: saber tools pull [core|image|web|ai|cloud...]");
+      const groups = positionals.slice(2);
+      await pull(log, groups.length ? groups : undefined);
       out("tools ready");
       return 0;
     }

@@ -105,7 +105,7 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
   const chosen = select(run, findings, o.ids);
   const secrets = chosen.filter((f) => f.category === "secret");
   if (secrets.length) o.log(`${secrets.length} secret finding(s) cannot be fixed by code: revoke and rotate the credential.`);
-  const work = chosen.filter((f) => f.category !== "secret" && f.category !== "suppression");
+  const work = chosen.filter((f) => !["secret", "suppression", "license"].includes(f.category));
   if (!work.length) {
     o.out("nothing to fix");
     return 0;

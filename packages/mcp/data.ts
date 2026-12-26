@@ -6,6 +6,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { redact } from "../agent/context.ts";
+import { isActive, type Decision } from "../core/gate.ts";
 import { groupDependencies } from "../core/group.ts";
 import { rank } from "../core/findings.ts";
 import { home } from "../core/lock.ts";
@@ -76,7 +77,35 @@ function toFinding(s: unknown): Finding {
     endLine: num(f.endLine),
     package: f.package ? { name: text(f.package.name)!, version: text(f.package.version)!, ecosystem: text(f.package.ecosystem)!, fixed: text(f.package.fixed) } : undefined,
     aliases: f.aliases && texts(f.aliases),
+    // Only a real boolean: a string or object must not ride out as "known exploited".
+    kev: f.kev === true || undefined,
+    epss: num(f.epss),
     context: text(f.context),
+  };
+}
+
+const DECISIONS = new Set<Decision["kind"]>(["accepted", "false_positive", "revoked"]);
+
+function toDecision(s: unknown): Decision | undefined {
+  const d = json(s);
+  if (typeof d !== "object" || d === null) return;
+  const kind = text(d.kind);
+  const reason = text(d.reason);
+  const by = text(d.by);
+  const at = text(d.at);
+  if (!kind || !DECISIONS.has(kind as Decision["kind"]) || reason === undefined || by === undefined || at === undefined) return;
+  return { kind: kind as Decision["kind"], reason, by, at, expires: text(d.expires) };
+}
+
+/** Who, why and expiry. `at` is when it was recorded. Nothing else from the stored object. */
+function shownDecision(d: Decision, advisories?: number) {
+  return {
+    kind: d.kind,
+    by: d.by,
+    reason: d.reason,
+    ...(d.expires ? { expires: d.expires } : {}),
+    at: d.at,
+    ...(advisories === undefined ? {} : { advisories }),
   };
 }
 
@@ -93,6 +122,13 @@ function toVerdict(s: unknown): Verdict {
     contextHash: text(v.contextHash)!,
     at: text(v.at)!,
   };
+}
+
+function toIntel(v: unknown): Plan["intel"] {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return;
+  const i = v as Record<string, unknown>;
+  const intel = { kevVersion: text(i.kevVersion) ?? "", epssModel: text(i.epssModel) ?? "", epssDate: text(i.epssDate) ?? "" };
+  return intel.kevVersion || intel.epssModel || intel.epssDate ? intel : undefined;
 }
 
 function read<T>(fn: (db: DatabaseSync) => T, empty: T): T {
@@ -115,16 +151,19 @@ interface Row {
   tools: ToolRun[];
 }
 
-const toRun = (r: Record<string, unknown>): Row => ({
-  id: Number(r.id),
-  target: clean(String(r.target)),
-  startedAt: clean(String(r.started_at)),
-  plan: { hash: text(json(r.plan).hash)!, steps: [], uncovered: texts(json(r.plan).uncovered) },
-  tools: list(json(r.tools)).map((t) => ({
-    tool: text(t.tool)!, domain: text(t.domain) as ToolRun["domain"], status: text(t.status) as ToolRun["status"],
-    detail: text(t.detail), findings: num(t.findings)!, ms: num(t.ms)!,
-  })),
-});
+const toRun = (r: Record<string, unknown>): Row => {
+  const plan = json(r.plan);
+  return {
+    id: Number(r.id),
+    target: clean(String(r.target)),
+    startedAt: clean(String(r.started_at)),
+    plan: { hash: text(plan.hash)!, steps: [], uncovered: texts(plan.uncovered), intel: toIntel(plan.intel) },
+    tools: list(json(r.tools)).map((t) => ({
+      tool: text(t.tool)!, domain: text(t.domain) as ToolRun["domain"], status: text(t.status) as ToolRun["status"],
+      detail: text(t.detail), findings: num(t.findings)!, ms: num(t.ms)!,
+    })),
+  };
+};
 
 // Matched on the stored value, so that cleaning can never widen or narrow what is allowed.
 const visible = (allowed: Allowed, r: Record<string, unknown>) => allowed === "all" || allowed.has(String(r.target));
@@ -134,12 +173,12 @@ function rows(db: DatabaseSync, allowed: Allowed): Record<string, unknown>[] {
 }
 
 /** The run asked for, or the newest visible one. A hidden run looks the same as a missing one. */
-function pick(db: DatabaseSync, allowed: Allowed, id?: number): Row {
+function pick(db: DatabaseSync, allowed: Allowed, id?: number): { run: Row; target: string } {
   const row = id === undefined
     ? rows(db, allowed)[0]
     : db.prepare("SELECT * FROM runs WHERE id = ?").get(id);
   if (!row || !visible(allowed, row)) throw new NotFound(id === undefined ? "no scan runs are available" : `no such run: ${id}`);
-  return toRun(row);
+  return { run: toRun(row), target: String(row.target) };
 }
 
 export class NotFound extends Error {}
@@ -152,6 +191,25 @@ function verdictsOf(db: DatabaseSync, runId: number): Map<string, Verdict> {
   const out = new Map<string, Verdict>();
   for (const r of db.prepare("SELECT fingerprint, data FROM verdicts WHERE run_id = ? ORDER BY id").all(runId))
     out.set(String(r.fingerprint), toVerdict(r.data));
+  return out;
+}
+
+/**
+ * Latest decision per fingerprint, and only while it still applies.
+ * Databases written before decisions existed have no such table, and this connection cannot create one.
+ */
+function activeDecisions(db: DatabaseSync, target: string): Map<string, Decision> {
+  const out = new Map<string, Decision>();
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'decisions'").get()) return out;
+  const latest = new Map<string, Decision | undefined>();
+  for (const r of db.prepare("SELECT fingerprint, data FROM decisions WHERE target = ? ORDER BY id").all(target))
+    latest.set(String(r.fingerprint), toDecision(r.data));
+  for (const [fp, d] of latest) {
+    if (!isActive(d)) continue;
+    out.set(fp, d);
+    const cleaned = text(fp);
+    if (cleaned) out.set(cleaned, d);
+  }
   return out;
 }
 
@@ -173,7 +231,13 @@ function coverage(run: Row) {
   };
 }
 
-const header = (run: Row) => ({ run: run.id, target: run.target, startedAt: run.startedAt });
+/** `intel` names the exploit data that ranked the run, when a scan had any. */
+const header = (run: Row) => ({
+  run: run.id,
+  target: run.target,
+  startedAt: run.startedAt,
+  ...(run.plan.intel ? { intel: run.plan.intel } : {}),
+});
 
 export interface Page {
   limit: number;
@@ -203,7 +267,7 @@ export function listRuns(allowed: Allowed, p: Page) {
 
 export function getRun(allowed: Allowed, id?: number) {
   return read<object | undefined>((db) => {
-    const run = pick(db, allowed, id);
+    const { run } = pick(db, allowed, id);
     return { ...header(run), counts: counts(db, run.id), coverage: coverage(run) };
   }, undefined) ?? missing();
 }
@@ -218,40 +282,73 @@ export interface Filter extends Page {
 
 export function listFindings(allowed: Allowed, f: Filter) {
   return read<object | undefined>((db) => {
-    const run = pick(db, allowed, f.run);
+    const { run, target } = pick(db, allowed, f.run);
     const verdicts = verdictsOf(db, run.id);
+    const decisions = activeDecisions(db, target);
     const q = f.query?.toLowerCase();
     const matches = findingsOf(db, run.id)
       .filter((x) => !f.minSeverity || rank(x.severity) <= rank(f.minSeverity))
       .filter((x) => !f.category || x.category === f.category)
       .filter((x) => !f.verdict || (verdicts.get(x.fingerprint)?.verdict ?? "none") === f.verdict)
       .filter((x) => !q || [x.title, x.path, x.ruleId, x.cwe, x.package?.name, x.fingerprint].some((v) => v?.toLowerCase().includes(q)))
-      .sort((a, b) => rank(a.severity) - rank(b.severity));
+      .sort((a, b) => Number(!!b.kev) - Number(!!a.kev) || rank(a.severity) - rank(b.severity) || (b.epss ?? 0) - (a.epss ?? 0));
     const shown = page(matches, f);
     return {
       ...header(run),
       coverageComplete: coverage(run).complete,
       notCovered: run.plan.uncovered,
       ...shown,
-      items: shown.items.map((x) => ({ ...x, verdict: verdicts.get(x.fingerprint)?.verdict ?? "none" })),
+      items: shown.items.map((x) => {
+        const decision = decisions.get(x.fingerprint);
+        return { ...x, verdict: verdicts.get(x.fingerprint)?.verdict ?? "none", ...(decision ? { decision: shownDecision(decision) } : {}) };
+      }),
     };
   }, undefined) ?? missing();
 }
 
 export function getFinding(allowed: Allowed, fingerprint: string, runId?: number) {
   return read<object | undefined>((db) => {
-    const run = pick(db, allowed, runId);
-    const row = db.prepare("SELECT data FROM findings WHERE run_id = ? AND fingerprint = ?").get(run.id, fingerprint);
+    const { run, target } = pick(db, allowed, runId);
+    const row = db.prepare("SELECT fingerprint, data FROM findings WHERE run_id = ? AND fingerprint = ?").get(run.id, fingerprint);
     if (!row) throw new NotFound(`no finding ${clean(fingerprint).slice(0, 64)} in run ${run.id}`);
+    const finding = toFinding(row.data);
+    const decisions = activeDecisions(db, target);
+    const decision = decisions.get(finding.fingerprint) ?? decisions.get(String(row.fingerprint));
     const verdicts = db.prepare("SELECT data FROM verdicts WHERE run_id = ? AND fingerprint = ? ORDER BY id DESC LIMIT 20").all(run.id, fingerprint);
-    return { ...header(run), finding: toFinding(row.data), verdicts: verdicts.map((v) => toVerdict(v.data)) };
+    return {
+      ...header(run),
+      finding,
+      verdicts: verdicts.map((v) => toVerdict(v.data)),
+      ...(decision ? { decision: shownDecision(decision) } : {}),
+    };
   }, undefined) ?? missing();
+}
+
+/** Active decisions for the advisories in each package, keyed the way the group was. */
+function withDecisions(findings: Finding[], decisions: Map<string, Decision>) {
+  return groupDependencies(findings).map((g) => {
+    const hits = findings.filter((f) =>
+      f.category === "dependency" && f.package?.name === g.name && f.package.version === g.version && f.path === g.path && decisions.has(f.fingerprint));
+    if (!hits.length) return g;
+    const grouped = new Map<string, { decision: Decision; advisories: number }>();
+    for (const f of hits) {
+      const d = decisions.get(f.fingerprint)!;
+      const key = JSON.stringify([d.kind, d.by, d.reason, d.expires ?? ""]);
+      const row = grouped.get(key);
+      if (row) {
+        row.advisories++;
+        if (d.at > row.decision.at) row.decision = d;
+      } else grouped.set(key, { decision: d, advisories: 1 });
+    }
+    return { ...g, decisions: [...grouped.values()].map(({ decision, advisories }) => shownDecision(decision, advisories)) };
+  });
 }
 
 export function listDependencies(allowed: Allowed, p: Page, runId?: number) {
   return read<object | undefined>((db) => {
-    const run = pick(db, allowed, runId);
-    return { ...header(run), coverageComplete: coverage(run).complete, ...page(groupDependencies(findingsOf(db, run.id)), p) };
+    const { run, target } = pick(db, allowed, runId);
+    const findings = findingsOf(db, run.id);
+    return { ...header(run), coverageComplete: coverage(run).complete, ...page(withDecisions(findings, activeDecisions(db, target)), p) };
   }, undefined) ?? missing();
 }
 

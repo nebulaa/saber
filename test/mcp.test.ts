@@ -3,8 +3,11 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
+import { dependencies as dashDependencies, finding as dashFinding, findings as dashFindings, run as dashRun } from "../apps/dashboard/lib/db.ts";
+import type { Decision } from "../packages/core/gate.ts";
 import { openStore } from "../packages/core/store.ts";
 import type { Finding, Plan, ToolRun } from "../packages/core/types.ts";
 import { targetFilter, unmatched } from "../packages/mcp/data.ts";
@@ -44,6 +47,7 @@ test("older clients initialize, newer ones discover, and both list read-only too
   assert.equal(listed.resultType, "complete");
   assert.equal(listed.tools.length, 5);
   assert.ok(listed.tools.every((t: any) => t.annotations.readOnlyHint));
+  assert.ok(!listed.tools.some((t: any) => /accept|revoke|scan|baseline|decide|write/.test(t.name)));
   assert.equal(rpc("tools/list").result.resultType, undefined);
 });
 
@@ -169,6 +173,137 @@ test("over the wire: bad and oversized lines are answered and the server carries
   await done;
   const replies = sent.trim().split("\n").map((l) => JSON.parse(l));
   assert.deepEqual(replies.map((r) => r.error?.code ?? r.id), [-32700, -32600, 7]);
+});
+
+const decided = (over: Partial<Decision> = {}): Decision => ({
+  kind: "accepted", reason: "because", by: "ada", at: "2026-12-26T00:00:00Z", expires: "2099-01-01T00:00:00.000Z", ...over,
+});
+const filter = { severity: "", category: "", verdict: "", q: "", page: 1 };
+
+test("known-exploited findings lead, with EPSS and only an active decision", () => {
+  const intel = { kevVersion: "2026.12.23", epssModel: "v5", epssDate: "2026-12-26T00:00:00Z" };
+  const target = shared + "/intel";
+  const run = store.saveRun(target, "2026-12-26T00:00:00Z", { ...plan, uncovered: [], intel }, [tool("ran")], [
+    finding({ fingerprint: "low-kev", severity: "low", kev: true, epss: 0.4, title: "exploited" }),
+    finding({ fingerprint: "high-plain", severity: "high", epss: 0.9 }),
+    finding({ fingerprint: "med-gone", severity: "medium", epss: 0 }),
+  ]);
+  store.saveDecision(target, "low-kev", decided({ reason: "vendor\u202e patch pending" }));
+  store.saveDecision(target, "high-plain", decided({ reason: "old", expires: "2020-01-01T00:00:00Z" }));
+  store.saveDecision(target, "med-gone", decided({ kind: "false_positive", reason: "first", expires: undefined }));
+  store.saveDecision(target, "med-gone", decided({ kind: "revoked", reason: "nope", expires: undefined }));
+
+  const listed = data("list_findings", { run }, "all");
+  assert.deepEqual(listed.items.map((f: any) => f.fingerprint), ["low-kev", "high-plain", "med-gone"]);
+  assert.equal(listed.items[0].kev, true);
+  assert.equal(listed.items[0].epss, 0.4);
+  assert.equal(listed.items[0].decision.by, "ada");
+  assert.equal(listed.items[0].decision.kind, "accepted");
+  assert.equal(listed.items[0].decision.expires, "2099-01-01T00:00:00.000Z");
+  assert.match(listed.items[0].decision.reason, /^vendor\ufffd patch pending$/);
+  assert.equal(listed.items[1].decision, undefined);
+  assert.equal(listed.items[2].decision, undefined);
+  assert.equal(listed.items[2].epss, 0);
+  assert.deepEqual(listed.intel, intel);
+  assert.deepEqual(data("get_run", { run }, "all").intel, intel);
+  const one = data("get_finding", { fingerprint: "low-kev", run }, "all");
+  assert.equal(one.finding.kev, true);
+  assert.equal(one.decision.reason, listed.items[0].decision.reason);
+  assert.equal(data("get_finding", { fingerprint: "high-plain", run }, "all").decision, undefined);
+  const text = call("list_findings", { run }, "all").content[0].text;
+  assert.doesNotMatch(text, /old|nope|\u202e/);
+  assert.match(text, /vendor/);
+
+  const rows = dashFindings(run, filter).rows;
+  assert.deepEqual(rows.map((f) => f.fingerprint), ["low-kev", "high-plain", "med-gone"]);
+  assert.equal(rows[0].kev, true);
+  assert.equal(rows[0].decision?.by, "ada");
+  assert.equal(rows[0].decision?.expires, "2099-01-01T00:00:00.000Z");
+  assert.equal(rows[1].decision, undefined);
+  assert.equal(rows[2].decision, undefined);
+  assert.equal(dashFinding(run, "low-kev")?.decision?.reason, rows[0].decision?.reason);
+  assert.deepEqual(dashRun(String(run))?.plan.intel, intel);
+});
+
+test("dependency rows carry exploit data and the active decision", () => {
+  const target = shared + "/deps";
+  const intel = { kevVersion: "v", epssModel: "m", epssDate: "d" };
+  const pkg = { name: "old", version: "1", ecosystem: "npm", fixed: "2" };
+  const run = store.saveRun(target, "t", { ...plan, uncovered: [], intel }, [tool("ran")], [
+    finding({ fingerprint: "dep-kev", category: "dependency", severity: "low", kev: true, epss: 0.5, ruleId: "CVE-1", package: pkg }),
+    finding({ fingerprint: "dep-other", category: "dependency", severity: "high", epss: 0.1, ruleId: "CVE-9", package: pkg }),
+    finding({ fingerprint: "dep-plain", category: "dependency", severity: "critical", ruleId: "CVE-2", package: { name: "other", version: "1", ecosystem: "npm" } }),
+  ]);
+  store.saveDecision(target, "dep-kev", decided({ by: "bea", reason: "waiting" }));
+  const items = data("list_dependency_upgrades", { run }, "all").items;
+  assert.deepEqual(items.map((g: any) => g.name), ["old", "other"]);
+  assert.equal(items[0].kev, true);
+  assert.equal(items[0].epss, 0.5);
+  assert.equal(items[0].decisions[0].by, "bea");
+  assert.equal(items[0].decisions[0].reason, "waiting");
+  assert.equal(items[0].decisions[0].advisories, 1);
+  assert.equal(items[1].kev, undefined);
+  assert.equal(items[1].decisions, undefined);
+  const groups = dashDependencies(run);
+  assert.deepEqual(groups.map((g) => g.name), ["old", "other"]);
+  assert.equal(groups[0].kev, true);
+  assert.equal(groups[0].epss, 0.5);
+  assert.equal(groups[0].decided, 1);
+  assert.equal(groups[0].decisions[0].by, "bea");
+  assert.equal(groups[1].decided, 0);
+});
+
+test("exploit fields and decisions are rebuilt, and a database without decisions still reads", () => {
+  const run = store.saveRun(shared + "/smuggle", "t", {
+    ...plan, uncovered: [], intel: { kevVersion: "v\u202e1", epssModel: "m", epssDate: "d", ["k\u202e"]: "extra" } as Plan["intel"],
+  }, [tool("ran")], [
+    finding({ title: "ok", kev: { leak: "extra" }, epss: "0.9", ["k\u202e"]: "extra" } as unknown as Partial<Finding>),
+  ]);
+  store.saveDecision(shared + "/smuggle", "aaaa", { ...decided({ by: "cy\u202e" }), ["k\u202e"]: "extra" } as Decision);
+  const text = call("get_finding", { fingerprint: "aaaa", run }, "all").content[0].text;
+  assert.doesNotMatch(text, /extra|(?![\n\t])[\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/u);
+  const got = data("get_finding", { fingerprint: "aaaa", run }, "all");
+  assert.equal(got.finding.kev, undefined);
+  assert.equal(got.finding.epss, undefined);
+  assert.equal(got.decision.by, "cy\ufffd");
+  assert.equal(got.intel.kevVersion, "v\ufffd1");
+  assert.equal("extra" in (got.intel as object), false);
+
+  const dir = mkdtempSync(join(tmpdir(), "saber-old-"));
+  const db = new DatabaseSync(join(dir, "saber.db"));
+  db.exec(`
+    CREATE TABLE runs (id INTEGER PRIMARY KEY, target TEXT, started_at TEXT, plan TEXT, tools TEXT);
+    CREATE TABLE findings (run_id INTEGER, fingerprint TEXT, data TEXT, PRIMARY KEY (run_id, fingerprint));
+    CREATE TABLE verdicts (id INTEGER PRIMARY KEY, run_id INTEGER, target TEXT, fingerprint TEXT, data TEXT);
+  `);
+  const old = finding({ title: "old", kev: true, epss: 0.5 });
+  const dep = finding({ fingerprint: "dep", category: "dependency", package: { name: "lib", version: "1", ecosystem: "npm", fixed: "2" } });
+  db.prepare("INSERT INTO runs (target, started_at, plan, tools) VALUES (?, ?, ?, ?)").run("/old", "t", JSON.stringify(plan), JSON.stringify([tool("ran")]));
+  db.prepare("INSERT INTO findings VALUES (?, ?, ?)").run(1, "aaaa", JSON.stringify(old));
+  db.prepare("INSERT INTO findings VALUES (?, ?, ?)").run(1, "dep", JSON.stringify(dep));
+  db.close();
+  const prev = process.env.SABER_HOME;
+  process.env.SABER_HOME = dir;
+  try {
+    const listed = data("list_findings", {}, "all");
+    assert.deepEqual(listed.items.map((f: any) => f.fingerprint), ["aaaa", "dep"]);
+    assert.equal(listed.items[0].kev, true);
+    assert.equal(listed.items[0].epss, 0.5);
+    assert.equal(listed.items[0].decision, undefined);
+    assert.equal(data("get_finding", { fingerprint: "aaaa" }, "all").finding.title, "old");
+    assert.equal(data("list_dependency_upgrades", {}, "all").items[0].fixed, "2");
+    assert.equal(data("list_dependency_upgrades", {}, "all").items[0].decisions, undefined);
+    assert.equal(data("get_run", {}, "all").run, 1);
+    assert.equal(data("list_runs", {}, "all").total, 1);
+    assert.equal(dashFindings(1, filter).rows[0]?.title, "old");
+    assert.equal(dashFindings(1, filter).rows[0]?.decision, undefined);
+    assert.equal(dashFinding(1, "aaaa")?.decision, undefined);
+    assert.equal(dashDependencies(1)[0]?.fixed, "2");
+    assert.equal(dashDependencies(1)[0]?.decided, 0);
+    assert.equal(dashRun("1")?.id, 1);
+  } finally {
+    process.env.SABER_HOME = prev;
+  }
 });
 
 test("the command refuses to share anything unless told what", () => {

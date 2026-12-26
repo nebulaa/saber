@@ -51,8 +51,14 @@ export function imageProblem(ref: string): string | undefined {
   }
 }
 
-export async function pull(log: (s: string) => void): Promise<void> {
-  const lock = loadLock();
+/**
+ * Download pinned scanners. `groups` are lock file names (`core` is `locks/core.json`).
+ * Omit them to pull every group. A name that is not a lock file is an error, so a typo
+ * cannot quietly pull nothing.
+ */
+export async function pull(log: (s: string) => void, groups?: readonly string[]): Promise<void> {
+  const lock = groups?.length ? lockFor(groups) : loadLock();
+  if (groups?.length) log(`groups ${[...new Set(groups)].join(", ")}`);
   mkdirSync(join(home(), "assets"), { recursive: true, mode: 0o700 });
   for (const [key, ref] of Object.entries(lock.images)) {
     if (!ref.includes("@sha256:")) throw new Error(`${key} is not pinned by digest`);
@@ -87,4 +93,24 @@ export async function pull(log: (s: string) => void): Promise<void> {
     git("checkout", "-q", "FETCH_HEAD");
     renameSync(tmp, path);
   }
+}
+
+/** One lock file per group. The name is a file stem, never a path. */
+function lockFor(groups: readonly string[]): Lock {
+  const lock: Lock = { images: {}, files: {}, repos: {} };
+  const seen = new Set<string>();
+  for (const name of groups) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`bad tool group: ${name}`);
+    const file = join(ROOT, "locks", `${name}.json`);
+    if (!existsSync(file)) throw new Error(`unknown tool group: ${name}`);
+    const part = JSON.parse(readFileSync(file, "utf8")) as Partial<Lock>;
+    for (const section of ["images", "files", "repos"] as const)
+      for (const [key, value] of Object.entries(part[section] ?? {})) {
+        if (lock[section][key]) throw new Error(`${key} is locked twice`);
+        (lock[section] as Record<string, unknown>)[key] = value;
+      }
+  }
+  return lock;
 }

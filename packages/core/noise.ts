@@ -3,7 +3,7 @@ import type { Finding } from "./types.ts";
 const CONTEXTS: [string, RegExp][] = [
   ["test code", /(^|\/)(test|tests|__tests__|spec|specs|e2e|cypress|fixtures|testdata)\/|(^|\/)test_[^/]*\.py$|_test\.(go|py)$|\.(test|spec)\.[jt]sx?$/],
   ["vendored or built code", /(^|\/)(vendor|vendors|third_party|bower_components|dist)\/|\.min\.(js|css)$/],
-  ["example code", /(^|\/)(examples?|samples?|docs)\//],
+  ["example code", /(^|\/)_?(examples?|samples?|docs)\//],
 ];
 
 /**

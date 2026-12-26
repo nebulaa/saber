@@ -7,7 +7,7 @@ import { buildContext, type Snippet } from "./context.ts";
 export const PROMPT_VERSION = "1";
 
 /** Secrets never go to a model. Dependency findings need reachability analysis instead. */
-export const triageable = (f: Finding) => !["secret", "dependency", "suppression"].includes(f.category) && f.line !== undefined;
+export const triageable = (f: Finding) => !["secret", "dependency", "license", "suppression"].includes(f.category) && f.line !== undefined;
 
 export function buildPrompt(f: Finding, snippets: Snippet[], boundary = randomUUID()): string {
   const code = snippets

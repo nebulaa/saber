@@ -2,7 +2,7 @@ export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
 export type Domain = "code" | "supply-chain" | "build" | "artifact" | "test" | "cloud" | "ai";
-export type Category = "sast" | "secret" | "dependency" | "iac" | "dockerfile" | "ci" | "suppression" | "dast" | "cloud" | "ai" | "model";
+export type Category = "sast" | "secret" | "dependency" | "license" | "iac" | "dockerfile" | "ci" | "suppression" | "dast" | "cloud" | "ai" | "model";
 
 export type TargetKind = "source" | "image" | "web" | "llm" | "k8s" | "cloud";
 /** passive sends nothing to a live system; light sends normal requests; intrusive sends attacks. */
