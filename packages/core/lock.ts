@@ -1,0 +1,78 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export interface Lock {
+  images: Record<string, string>;
+  files: Record<string, { url: string; sha256: string }>;
+  repos: Record<string, { url: string; commit: string }>;
+}
+
+export const ROOT = join(import.meta.dirname, "../..");
+export const home = () => process.env.SABER_HOME ?? join(homedir(), ".local/share/saber");
+export const loadLock = (): Lock => JSON.parse(readFileSync(join(ROOT, "saber.lock.json"), "utf8"));
+
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+/** Host path of a locked file or repo, or of a rules directory shipped with Saber. */
+export function assetPath(key: string, lock: Lock): string {
+  if (key === "saber-rules") return join(ROOT, "rules");
+  if (lock.files[key]) return join(home(), "assets", `${key}-${lock.files[key].sha256.slice(0, 12)}`);
+  if (lock.repos[key]) return join(home(), "assets", `${key}-${lock.repos[key].commit.slice(0, 12)}`);
+  throw new Error(`unknown asset: ${key}`);
+}
+
+/** Returns a reason when the asset is missing or does not match the lock. */
+export function assetProblem(key: string, lock: Lock): string | undefined {
+  const path = assetPath(key, lock);
+  if (!existsSync(path)) return `${key} not downloaded; run: saber tools pull`;
+  if (lock.files[key] && sha256(path) !== lock.files[key].sha256) return `${key} checksum mismatch`;
+}
+
+export function imageProblem(ref: string): string | undefined {
+  try {
+    execFileSync("docker", ["image", "inspect", ref], { stdio: "ignore" });
+  } catch {
+    return "image not pulled; run: saber tools pull";
+  }
+}
+
+export async function pull(log: (s: string) => void): Promise<void> {
+  const lock = loadLock();
+  mkdirSync(join(home(), "assets"), { recursive: true, mode: 0o700 });
+  for (const [key, ref] of Object.entries(lock.images)) {
+    if (!ref.includes("@sha256:")) throw new Error(`${key} is not pinned by digest`);
+    log(`image ${key}`);
+    execFileSync("docker", ["pull", "-q", ref], { stdio: ["ignore", "ignore", "inherit"] });
+  }
+  for (const [key, { url, sha256: want }] of Object.entries(lock.files)) {
+    const path = assetPath(key, lock);
+    if (!assetProblem(key, lock)) continue;
+    log(`download ${key}`);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    writeFileSync(`${path}.part`, Buffer.from(await res.arrayBuffer()));
+    const got = sha256(`${path}.part`);
+    if (got !== want) {
+      rmSync(`${path}.part`);
+      throw new Error(`${key}: checksum mismatch, got ${got}`);
+    }
+    chmodSync(`${path}.part`, 0o755);
+    renameSync(`${path}.part`, path);
+  }
+  for (const [key, { url, commit }] of Object.entries(lock.repos)) {
+    const path = assetPath(key, lock);
+    if (existsSync(path)) continue;
+    log(`fetch ${key}`);
+    const tmp = `${path}.part`;
+    rmSync(tmp, { recursive: true, force: true });
+    const git = (...args: string[]) => execFileSync("git", ["-C", tmp, ...args], { stdio: ["ignore", "ignore", "inherit"] });
+    mkdirSync(tmp);
+    git("init", "-q");
+    git("fetch", "-q", "--depth", "1", url, commit);
+    git("checkout", "-q", "FETCH_HEAD");
+    renameSync(tmp, path);
+  }
+}

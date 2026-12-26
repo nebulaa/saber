@@ -1,0 +1,22 @@
+{
+  "name": "saber",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent-assisted DevSecOps scanning suite",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "saber": "packages/cli/saber.ts"
+  },
+  "scripts": {
+    "saber": "node packages/cli/saber.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
+  }
+}

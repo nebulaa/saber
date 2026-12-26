@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
+import { opencodeBackend } from "../agent/opencode.ts";
+import { triageable, triageFinding } from "../agent/triage.ts";
+import { walk } from "../core/files.ts";
+import { rank } from "../core/findings.ts";
+import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
+import { prepare, scan } from "../core/scan.ts";
+import { openStore } from "../core/store.ts";
+import { SEVERITIES, type Finding, type Severity, type ToolRun } from "../core/types.ts";
+import { TOOLS } from "../tools/index.ts";
+
+const USAGE = `saber plan <dir>                 show what would run
+saber scan <dir>                 run the scanners
+saber triage [--run N]           have the model judge findings (sends code to it)
+saber findings [--run N]         list findings
+saber tools pull                 download pinned scanners and rules
+saber doctor                     check what can run here
+
+  --offline              skip tools that need the network
+  --severity <level>     show this level and above (default: low)
+  --fail-on <level>      exit 2 at this level and above (default: high)
+  --limit <n>            triage at most n findings (default: 25)
+  --model <id>           OpenCode model (default: claude-agent/sonnet)
+  --json                 machine-readable output
+
+Exit codes: 0 clean, 1 error, 2 findings, 4 incomplete coverage.`;
+
+const { values: opt, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    offline: { type: "boolean", default: false },
+    json: { type: "boolean", default: false },
+    severity: { type: "string", default: "low" },
+    "fail-on": { type: "string", default: "high" },
+    limit: { type: "string", default: "25" },
+    model: { type: "string" },
+    run: { type: "string" },
+    help: { type: "boolean", default: false },
+  },
+});
+
+function level(name: string): Severity {
+  if (!SEVERITIES.includes(name as Severity)) throw new Error(`unknown severity: ${name}`);
+  return name as Severity;
+}
+
+/** Findings and messages come from the target: strip terminal control sequences. */
+const clean = (s: string) => s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+const out = (s = "") => console.log(clean(s));
+const log = (s: string) => console.error(clean(s));
+
+const incomplete = (tools: ToolRun[]) => tools.some((t) => ["failed", "partial", "skipped"].includes(t.status));
+
+function printCoverage(tools: ToolRun[], uncovered: string[]) {
+  out("\nCoverage");
+  for (const t of tools) out(`  ${t.status.padEnd(14)} ${t.tool.padEnd(12)} ${t.status === "ran" ? `${t.findings} result(s)` : (t.detail ?? "")}`);
+  for (const u of uncovered) out(`  not covered    ${u}`);
+}
+
+function printFindings(runId: number, findings: Finding[]) {
+  const store = openStore();
+  const min = rank(level(opt.severity));
+  const shown = findings.filter((f) => rank(f.severity) <= min);
+  for (const f of shown) {
+    const v = store.verdict(runId, f.fingerprint);
+    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${f.path}${f.line ? `:${f.line}` : ""}`);
+    out(`         ${f.title.slice(0, 110)}  [${f.tools.join("+")}]${f.package?.fixed ? `  fixed in ${f.package.fixed}` : ""}`);
+    if (v) out(`         => ${v.verdict}${v.override ? ` (${v.override})` : ""}${v.reasoning ? `: ${v.reasoning}` : ""}`);
+  }
+  const hidden = findings.length - shown.length;
+  out(`\n${shown.length} finding(s)${hidden ? `, ${hidden} below ${opt.severity}` : ""}`);
+}
+
+function lastRun() {
+  const store = openStore();
+  const run = store.run(opt.run ? Number(opt.run) : undefined);
+  if (!run) throw new Error("no such run; scan something first");
+  return { store, run, findings: store.findings(run.id) };
+}
+
+async function main(): Promise<number> {
+  const [command, arg] = positionals;
+  if (opt.help || !command) {
+    out(USAGE);
+    return opt.help ? 0 : 1;
+  }
+  switch (command) {
+    case "plan": {
+      const { plan, fingerprint } = prepare(TOOLS, arg ?? ".", opt.offline);
+      if (opt.json) out(JSON.stringify({ fingerprint, plan }, null, 2));
+      else {
+        out(`${fingerprint.root}\n${fingerprint.files} files; languages: ${fingerprint.languages.join(", ") || "none"}\nplan ${plan.hash}\n`);
+        for (const s of plan.steps) out(`  ${s.action.padEnd(15)}${s.tool.padEnd(13)}${s.reason ?? ""}`);
+        for (const u of plan.uncovered) out(`  not covered    ${u}`);
+        for (const t of TOOLS) if (t.sends && plan.steps.find((s) => s.tool === t.id)?.action === "run") out(`\n${t.id} sends ${t.sends}`);
+      }
+      return 0;
+    }
+    case "scan": {
+      const threshold = rank(level(opt["fail-on"]));
+      const result = await scan(TOOLS, arg ?? ".", opt.offline, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
+      const run = openStore().run(result.runId)!;
+      if (opt.json) out(JSON.stringify({ run, findings: result.findings }, null, 2));
+      else {
+        printFindings(run.id, result.findings);
+        printCoverage(run.tools, run.plan.uncovered);
+        out(`\nrun ${run.id}, plan ${run.plan.hash}`);
+      }
+      if (incomplete(run.tools)) return 4;
+      return result.findings.some((f) => f.category !== "suppression" && rank(f.severity) <= threshold) ? 2 : 0;
+    }
+    case "findings": {
+      const { run, findings, store } = lastRun();
+      if (opt.json) out(JSON.stringify(findings.map((f) => ({ ...f, verdict: store.verdict(run.id, f.fingerprint) })), null, 2));
+      else {
+        printFindings(run.id, findings);
+        printCoverage(run.tools, run.plan.uncovered);
+      }
+      return 0;
+    }
+    case "triage": {
+      const { run, findings, store } = lastRun();
+      const limit = Number(opt.limit);
+      if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
+      const eligible = findings.filter(triageable);
+      const queue = eligible.slice(0, limit);
+      const backend = opencodeBackend(opt.model);
+      const { files } = walk(run.target);
+      log(`Sending code for ${queue.length} of ${eligible.length} finding(s) to ${backend.model}. Secret findings are not sent.`);
+      let failed = 0;
+      let done = 0;
+      const worker = async () => {
+        for (let f = queue.shift(); f; f = queue.shift()) {
+          try {
+            const { verdict, cached } = await triageFinding(backend, run.target, files, f, findings, store.cachedVerdict(run.target, f.fingerprint));
+            store.saveVerdict(run.id, run.target, f.fingerprint, verdict);
+            done++;
+            log(`${verdict.verdict.padEnd(15)}${f.path}:${f.line}${cached ? " (cached)" : ""}`);
+          } catch (e) {
+            failed++;
+            log(`triage failed     ${f.path}:${f.line}: ${(e as Error).message}`);
+          }
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      out(`${done} judged, ${failed} failed, ${eligible.length - done - failed} not attempted`);
+      return failed ? 4 : 0;
+    }
+    case "tools": {
+      if (arg !== "pull") throw new Error("usage: saber tools pull");
+      await pull(log);
+      out("tools ready");
+      return 0;
+    }
+    case "doctor": {
+      const lock = loadLock();
+      let bad = 0;
+      const check = (name: string, problem: string | undefined) => {
+        if (problem) bad++;
+        out(`  ${problem ? "FAIL" : "ok  "} ${name}${problem ? `: ${problem}` : ""}`);
+      };
+      const has = (cmd: string, ...args: string[]) => {
+        try {
+          execFileSync(cmd, args, { stdio: "ignore" });
+        } catch {
+          return `${cmd} is not available`;
+        }
+      };
+      check("docker", has("docker", "info"));
+      check("git", has("git", "--version"));
+      check("opencode (triage only)", has("opencode", "--version"));
+      for (const [key, ref] of Object.entries(lock.images)) check(`image ${key}`, imageProblem(ref));
+      for (const key of [...Object.keys(lock.files), ...Object.keys(lock.repos)]) check(`asset ${key}`, assetProblem(key, lock));
+      return bad ? 1 : 0;
+    }
+    default:
+      throw new Error(`unknown command: ${command}\n${USAGE}`);
+  }
+}
+
+main().then(
+  (code) => (process.exitCode = code),
+  (e: Error) => {
+    log(`error: ${e.message}`);
+    process.exitCode = 1;
+  },
+);

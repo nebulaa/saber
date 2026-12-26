@@ -1,0 +1,24 @@
+{
+  "images": {
+    "debian": "debian@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
+    "bandit": "ghcr.io/pycqa/bandit/bandit@sha256:aa842134352f256ccbf7718bf12262af09b12c0f3cef0999eea66d0f58bff42b",
+    "kingfisher": "ghcr.io/mongodb/kingfisher@sha256:0cea4e10983da24c95d44b7091ed0f9429997ddcbeda4939d5c674c6f1fb588b",
+    "osv-scanner": "ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612",
+    "syft": "ghcr.io/anchore/syft@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03",
+    "checkov": "bridgecrew/checkov@sha256:6188757e379c3e9874afb7ad9c33be7a7035c9cee8a98018b5350c26721fa296",
+    "hadolint": "ghcr.io/hadolint/hadolint@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569",
+    "zizmor": "ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516"
+  },
+  "files": {
+    "opengrep": {
+      "url": "https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86",
+      "sha256": "c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74"
+    }
+  },
+  "repos": {
+    "gitlab-rules": {
+      "url": "https://gitlab.com/gitlab-org/security-products/sast-rules.git",
+      "commit": "33f1b38cd66c74655cf5b12fc0e3dec303804fb9"
+    }
+  }
+}

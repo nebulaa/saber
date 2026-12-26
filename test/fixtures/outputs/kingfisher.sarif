@@ -1,0 +1,111 @@
+{
+ "version": "2.1.0",
+ "$schema": "https://schemastore.azurewebsites.net/schemas/json/sarif-2.1.0.json",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "kingfisher",
+     "semanticVersion": "2.25.0",
+     "fullName": "Kingfisher 2.25.0",
+     "informationUri": "https://github.com/mongodb/kingfisher",
+     "downloadUri": "https://github.com/mongodb/kingfisher",
+     "shortDescription": {
+      "text": "MongoDB's blazingly fast and accurate secret scanning, validation, blast radius mapping, and secret revocation tool"
+     },
+     "rules": [
+      {
+       "id": "betterleaks.private-key",
+       "shortDescription": {
+        "text": "PRIVATE-KEY => [BETTERLEAKS.PRIVATE-KEY]"
+       },
+       "fullDescription": {
+        "text": "Identified a Private Key, which may compromise cryptographic security and sensitive data encryption."
+       },
+       "help": {
+        "text": "https://github.com/betterleaks/betterleaks/blob/bc75d2b1c15aa90276023ec7fd4c61ef5853af76/config/betterleaks.toml#L9597-L9606\nhttps://www.rfc-editor.org/rfc/rfc7468.html\nhttps://www.rfc-editor.org/rfc/rfc9580.html"
+       }
+      }
+     ]
+    }
+   },
+   "results": [
+    {
+     "ruleId": "betterleaks.private-key",
+     "message": {
+      "text": "PRIVATE-KEY => [BETTERLEAKS.PRIVATE-KEY] matched /src/deploy_key.pem"
+     },
+     "kind": "review",
+     "level": "error",
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "/src/deploy_key.pem"
+        },
+        "region": {
+         "startLine": 1,
+         "startColumn": 1,
+         "endLine": 28,
+         "endColumn": 26,
+         "snippet": {
+          "text": "[REDACTED:f5c7f547]"
+         }
+        }
+       },
+       "properties": {
+        "description": "Identified a Private Key, which may compromise cryptographic security and sensitive data encryption.",
+        "entropy": "6.01",
+        "validation_outcome": "assumed",
+        "validation_status": "Assumed Valid (Not Live-Validated)"
+       }
+      }
+     ],
+     "partialFingerprints": {
+      "fingerprint": "1173367943708802482"
+     }
+    }
+   ],
+   "properties": {
+    "repository_audit": {
+     "schema": "kingfisher.repository-audit.v1",
+     "run_id": "2c71a5a6-e1bb-4307-9b24-d470177ba83c",
+     "started_at": "2026-12-25T23:40:43.787475177+00:00",
+     "completed_at": "2026-12-25T23:40:44.046Z",
+     "duration_seconds": 0.25903658,
+     "summary": {
+      "discovered": 1,
+      "fetch_succeeded": 0,
+      "fetch_failed": 0,
+      "scan_succeeded": 1,
+      "scan_partial": 0,
+      "scan_failed": 0,
+      "pending": 0
+     },
+     "repositories": [
+      {
+       "key": "local:/src",
+       "repository": "/src",
+       "source": "local",
+       "discovered_at": "2026-12-25T23:40:43.804Z",
+       "fetch": {
+        "status": "not_applicable"
+       },
+       "scan": {
+        "status": "completed",
+        "started_at": "2026-12-25T23:40:43.804Z",
+        "completed_at": "2026-12-25T23:40:44.046Z",
+        "duration_seconds": 0.2414434
+       },
+       "stats": {
+        "findings": 1,
+        "blobs_scanned": 7,
+        "bytes_scanned": 3166
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
