@@ -2,7 +2,7 @@
 
 A box is ticked only when it has been run and checked on a real input. Anything that cannot be verified here ships marked **experimental** or is left out.
 
-Status on 2026-12-26.
+Status on 2026-12-26. Published at https://github.com/nebulaa/saber.
 
 ## Targets
 - [x] Source directory
@@ -17,9 +17,9 @@ Status on 2026-12-26.
 - [x] Noise controls: test and vendored code ranked down, dependencies grouped
 - [x] Triage and AI review
 - [x] `fix` with rescan verification
-- [ ] Draft pull request: written, never run against a real repository
+- [x] Draft pull request (run once, on a private demo repository)
 - [x] Dashboard
-- [ ] Skill: written, not yet tried inside Claude Code, OpenCode or Codex
+- [x] Skill: tried in Claude Code and OpenCode; Codex not tried
 
 ## Release quality
 - [x] Unit tests and type check pass
@@ -28,11 +28,9 @@ Status on 2026-12-26.
 - [x] Saber scans itself with nothing at high or above
 - [x] Benchmark not worse than `docs/BENCHMARK.md`
 - [x] LICENSE, SECURITY.md, CONTRIBUTING.md, third-party licences
-- [ ] CI workflow: written, never run
+- [x] CI workflow passing on GitHub
 
-## Needs the owner
-- Publishing the repository, then checking that CI passes
-- Turning on private vulnerability reporting, which `SECURITY.md` relies on
-- One pull request from `saber fix --pr` against a real GitHub repository
+## Still open
+- `saber fix --pr` on a real project
 - Real cloud, cluster and LLM credentials, if those targets should lose "experimental"
 - Legal check before distributing anything beyond adapters

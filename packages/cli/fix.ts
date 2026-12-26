@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, relative } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { redact, secretLines } from "../agent/context.ts";
-import { bumpRequirements, compareScans, confirmable, pinActions, proposeFix } from "../agent/fix.ts";
+import { bumpRequirements, compareScans, confirmable, indirectPackages, pinActions, proposeFix } from "../agent/fix.ts";
 import type { LlmBackend } from "../agent/backend.ts";
 import { walk } from "../core/files.ts";
 import { rank } from "../core/findings.ts";
@@ -213,10 +213,14 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
     keep = true;
     // --text: a committed .gitattributes must not be able to hide what is being approved.
     o.out(git(tree, "show", "--stat", "--patch", "--text", "--no-textconv", "--no-ext-diff", "--format=", "HEAD"));
+    const indirect = indirectPackages(fixed, (path) => readFileSync(join(root, path), "utf8"));
+    const note = indirect.length ? `Indirect packages (${indirect.join(", ").replace(/[`\r\n<>@]/g, " ")}) are cleared only if your install picks up newer versions. Upgrade or pin them too.` : "";
+    if (note) o.out(`\n${note}`);
     const body = [
       "Automated security fixes proposed by Saber. Review them before merging.",
       "",
       ...fixed.map(item),
+      ...(note ? ["", note] : []),
       ...(unverified.length ? ["", "**Unverified** (found by AI review, which a rescan cannot confirm):", ...unverified.map(item)] : []),
       "",
       "Checked: the files parse (Python and JavaScript) and a rescan no longer reports the findings not marked unverified.",

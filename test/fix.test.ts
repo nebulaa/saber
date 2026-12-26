@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyEdits, bumpRequirements, compareScans, pinActions } from "../packages/agent/fix.ts";
+import { applyEdits, bumpRequirements, compareScans, indirectPackages, pinActions } from "../packages/agent/fix.ts";
 import type { Finding } from "../packages/core/types.ts";
 
 test("an edit must match exactly one place and stay small", () => {
@@ -35,4 +35,9 @@ test("editing a flagged line is neither a fix nor a new finding if the rule stil
   assert.deepEqual(r.fixed.map((x) => x.fingerprint), ["2"]);
   assert.equal(r.introduced.length, 0);
   assert.equal(compareScans(before, [...before, f("4", "eval")], before).introduced.length, 1);
+});
+
+test("packages a requirements file never names are called out as indirect", () => {
+  const found = [advisory("Flask", "0.12.2", "2.0"), advisory("urllib3", "1.23", "2.0")];
+  assert.deepEqual(indirectPackages(found, () => "flask==3.0\n"), ["urllib3"]);
 });

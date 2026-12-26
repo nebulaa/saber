@@ -120,3 +120,16 @@ export function confirmable(f: Finding, before: ToolRun[], after: ToolRun[]): bo
     return now?.status === "ran" || (now?.status === "partial" && now.problems !== undefined && now.problems === was?.problems);
   });
 }
+
+/**
+ * Packages reported in a requirements file that it never names. A rescan drops them
+ * when a direct upgrade resolves to newer ones, which an existing install may not do.
+ */
+export function indirectPackages(findings: Finding[], read: (path: string) => string): string[] {
+  const names = findings.flatMap((f) => {
+    if (!f.package || !/(^|\/)requirements[^/]*\.txt$/.test(f.path)) return [];
+    const pinned = read(f.path).split("\n").some((l) => normalise(/^\s*([A-Za-z0-9._-]+)/.exec(l)?.[1] ?? "") === normalise(f.package!.name));
+    return pinned ? [] : [f.package.name];
+  });
+  return [...new Set(names)].sort();
+}
