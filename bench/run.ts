@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { walk } from "../packages/core/files.ts";
+import { rank } from "../packages/core/findings.ts";
 import { home } from "../packages/core/lock.ts";
 import { scan } from "../packages/core/scan.ts";
 import { TOOLS } from "../packages/tools/index.ts";
@@ -58,11 +59,14 @@ for (const name of only.length ? only : Object.keys(corpus)) {
   if (c.kind === "owasp") {
     const cases = parseAnswers(readFileSync(join(root, c.answers!), "utf8"));
     // Even-numbered cases may be inspected while tuning; odd ones are held out.
-    const split = (parity: number) => scoreOwasp(cases.filter((x) => x.id % 2 === parity), findings.filter((f) => testId(f.path) % 2 === parity));
+    const split = (parity: number, from = findings) => scoreOwasp(cases.filter((x) => x.id % 2 === parity), from.filter((f) => testId(f.path) % 2 === parity));
+    const ranked = findings.filter((f) => rank(f.severity) <= rank("medium"));
     const dev = split(0);
     const holdout = split(1);
-    results[name] = { dev, holdout, seconds, problems };
-    for (const [part, s] of [["dev", dev], ["holdout", holdout]] as const)
+    const devMedium = split(0, ranked);
+    const holdoutMedium = split(1, ranked);
+    results[name] = { dev, holdout, devMedium, holdoutMedium, seconds, problems };
+    for (const [part, s] of [["dev", dev], ["holdout", holdout], ["dev medium+", devMedium], ["holdout medium+", holdoutMedium]] as const)
       console.log(`${name} ${part}: score ${pct(s.score)}  recall ${pct(s.recall)}  false-positive rate ${pct(s.falsePositiveRate)}  precision ${pct(s.precision)}`);
   } else {
     const known: Known[] = c.kind === "markers" ? markers(root) : JSON.parse(readFileSync(keyFile, "utf8"));

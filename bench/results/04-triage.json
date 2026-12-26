@@ -1,0 +1,26 @@
+{
+  "benchmark-java": {
+    "real": 44,
+    "realDismissed": 0,
+    "realReview": 6,
+    "trap": 25,
+    "trapDismissed": 20,
+    "trapReview": 4,
+    "failed": 0,
+    "retention": 1,
+    "removed": 0.8,
+    "model": "claude-agent/sonnet"
+  },
+  "benchmark-python": {
+    "real": 50,
+    "realDismissed": 0,
+    "realReview": 1,
+    "trap": 29,
+    "trapDismissed": 28,
+    "trapReview": 1,
+    "failed": 0,
+    "retention": 1,
+    "removed": 0.9655172413793104,
+    "model": "claude-agent/sonnet"
+  }
+}

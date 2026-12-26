@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { opencodeBackend } from "../agent/opencode.ts";
+import { review, selectChunks } from "../agent/review.ts";
 import { triageable, triageFinding } from "../agent/triage.ts";
 import { walk } from "../core/files.ts";
-import { rank } from "../core/findings.ts";
+import { merge, rank } from "../core/findings.ts";
 import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
 import { prepare, scan } from "../core/scan.ts";
 import { openStore } from "../core/store.ts";
@@ -14,6 +17,7 @@ import { TOOLS } from "../tools/index.ts";
 const USAGE = `saber plan <dir>                 show what would run
 saber scan <dir>                 run the scanners
 saber triage [--run N]           have the model judge findings (sends code to it)
+saber review [--run N]           have the model look for logic flaws (sends source files)
 saber findings [--run N]         list findings
 saber tools pull                 download pinned scanners and rules
 saber doctor                     check what can run here
@@ -21,7 +25,7 @@ saber doctor                     check what can run here
   --offline              skip tools that need the network
   --severity <level>     show this level and above (default: low)
   --fail-on <level>      exit 2 at this level and above (default: high)
-  --limit <n>            triage at most n findings (default: 25)
+  --limit <n>            triage at most n findings, review n file chunks (default: 25)
   --model <id>           OpenCode model (default: claude-agent/sonnet)
   --json                 machine-readable output
 
@@ -147,6 +151,21 @@ async function main(): Promise<number> {
       await Promise.all([worker(), worker(), worker()]);
       out(`${done} judged, ${failed} failed, ${eligible.length - done - failed} not attempted`);
       return failed ? 4 : 0;
+    }
+    case "review": {
+      const { run, findings, store } = lastRun();
+      const limit = Number(opt.limit);
+      if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
+      const chunks = selectChunks(run.target, walk(run.target).files);
+      const backend = opencodeBackend(opt.model);
+      log(`Sending ${Math.min(limit, chunks.length)} of ${chunks.length} source chunk(s) to ${backend.model}.`);
+      const r = await review(backend, chunks.slice(0, limit), log);
+      const found = merge([{ tool: "ai-review", domain: "code", findings: r.findings }], (path, line) => readFileSync(join(run.target, path), "utf8").split("\n")[line - 1] ?? "");
+      // Where a scanner already reported the same weakness on the same line, keep the scanner's.
+      const known = new Set(findings.map((f) => `${f.path}|${f.line}|${f.cwe}`));
+      const added = store.addFindings(run.id, found.filter((f) => !known.has(`${f.path}|${f.line}|${f.cwe}`)));
+      out(`${added} new finding(s) from AI review (model opinions, check them), ${r.rejected} rejected for bad citations, ${r.failed} chunk(s) failed, ${chunks.length - Math.min(limit, chunks.length)} not reviewed`);
+      return r.failed ? 4 : 0;
     }
     case "tools": {
       if (arg !== "pull") throw new Error("usage: saber tools pull");

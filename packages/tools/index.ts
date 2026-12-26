@@ -6,6 +6,14 @@ const none = (items: unknown[], what: string) => (items.length ? undefined : `no
 /** GitLab rule folders for the languages Saber can detect. */
 const RULE_DIRS = ["c", "csharp", "go", "java", "javascript", "python", "scala"];
 
+/**
+ * GitLab rules that match the shape of a call whatever flows into it. Saber's data-flow
+ * rules cover the same weaknesses, so these are kept (input may not arrive over HTTP)
+ * but ranked low. When both fire on a line, the merged finding takes the higher rank.
+ */
+const PATTERN_ONLY =
+  /(python_sql_rule-hardcoded-sql-expression|python_deserialization_rule-(pickle|yaml-load)|java_inject_rule-(CommandInjection|LDAPInjection|SpotbugsPathTraversalAbsolute)|java_xss_rule-XSSReqParamToServletWriter|python_eval_rule-eval|python_exec_rule-(exec-used|subprocess-popen-shell-true)|python_xml_rule-(minidom|sax)|javascript_pathtraversal_rule-non-literal-fs-filename)$/;
+
 const opengrep: ToolAdapter = {
   id: "opengrep",
   domain: "code",
@@ -20,7 +28,11 @@ const opengrep: ToolAdapter = {
   ],
   okExitCodes: [0, 1],
   output: "results.sarif",
-  parse: (raw) => parseSarif(raw, "sast"),
+  parse(raw) {
+    const parsed = parseSarif(raw, "sast");
+    for (const f of parsed.findings) if (PATTERN_ONLY.test(f.ruleId)) f.severity = "low";
+    return parsed;
+  },
 };
 
 const bandit: ToolAdapter = {
@@ -44,8 +56,10 @@ const bandit: ToolAdapter = {
           category: /^B10[567]$/.test(r.test_id) ? "secret" : "sast",
           ruleId: r.test_id,
           title: /^B10[567]$/.test(r.test_id) ? "Possible hardcoded password" : r.issue_text,
-          severity: r.issue_severity.toLowerCase() as Severity,
-          cwe: r.issue_cwe?.id ? `CWE-${r.issue_cwe.id}` : undefined,
+          // These fire on the call itself; the data-flow rules say whether input reaches it.
+          severity: /^B(102|301|307|31\d|506|60[0-9])$/.test(r.test_id) ? "low" : (r.issue_severity.toLowerCase() as Severity),
+          // Bandit files unsafe YAML loading under input validation.
+          cwe: r.test_id === "B506" ? "CWE-502" : r.issue_cwe?.id ? `CWE-${r.issue_cwe.id}` : undefined,
           path: relative(r.filename),
           line: r.line_number,
           endLine: r.line_range?.at(-1),

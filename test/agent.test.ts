@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { buildContext, redact } from "../packages/agent/context.ts";
 import { readEvents } from "../packages/agent/opencode.ts";
+import { parseReview } from "../packages/agent/review.ts";
 import { buildPrompt, checkVerdict, triageable } from "../packages/agent/triage.ts";
 import { walk } from "../packages/core/files.ts";
 import type { Finding } from "../packages/core/types.ts";
@@ -62,4 +63,16 @@ test("any tool call by the judge aborts triage", () => {
   const text = JSON.stringify({ type: "text", part: { type: "text", text: "{}" } });
   assert.equal(readEvents(text), "{}");
   assert.throws(() => readEvents(`${JSON.stringify({ type: "tool_use", part: { type: "tool" } })}\n${text}`), /tool/);
+});
+
+test("AI review keeps only reports that quote a real line", () => {
+  const chunk = { path: "a.js", start: 11, lines: ["app.get('/x', handler)", "const a = 1"] };
+  const reply = JSON.stringify({ findings: [
+    { line: 11, quote: "app.get('/x', handler)", cwe: "CWE-862", severity: "high", title: "no auth" },
+    { line: 12, quote: "eval(input)", title: "invented" },
+    { line: 99, quote: "const a = 1", title: "outside" },
+  ] });
+  const r = parseReview(reply, chunk);
+  assert.equal(r.findings.length, 1);
+  assert.equal(r.rejected, 2);
 });

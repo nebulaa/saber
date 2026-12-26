@@ -1,0 +1,207 @@
+# Data-flow rules for servlet and Spring request data.
+rules:
+  - id: saber-java-sqli
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Request data reaches a SQL statement. Use bind parameters.
+    metadata: { cwe: "CWE-89" }
+    options: { taint_intrafile: true }
+    pattern-sources: &src
+      - pattern-either:
+          - pattern: (HttpServletRequest $R).getParameter(...)
+          - pattern: (HttpServletRequest $R).getParameterValues(...)
+          - pattern: (HttpServletRequest $R).getParameterMap()
+          - pattern: (HttpServletRequest $R).getParameterNames()
+          - pattern: (HttpServletRequest $R).getHeader(...)
+          - pattern: (HttpServletRequest $R).getHeaders(...)
+          - pattern: (HttpServletRequest $R).getHeaderNames()
+          - pattern: (HttpServletRequest $R).getQueryString()
+          - pattern: (HttpServletRequest $R).getCookies()
+          - pattern: (Cookie $C).getValue()
+          - pattern: (Cookie $C).getName()
+      - patterns:
+          - pattern: |
+              $T $M(..., @RequestParam $PT $P, ...) { ... }
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: |
+              $T $M(..., @PathVariable $PT $P, ...) { ... }
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: |
+              $T $M(..., @RequestBody $PT $P, ...) { ... }
+          - focus-metavariable: $P
+    pattern-sanitizers: &san
+      - pattern-either:
+          - pattern: Integer.parseInt(...)
+          - pattern: Long.parseLong(...)
+          - pattern: Integer.valueOf(...)
+          - pattern: Boolean.parseBoolean(...)
+          - pattern: UUID.fromString(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (java.sql.Statement $S).execute($Q, ...)
+              - pattern: (java.sql.Statement $S).executeQuery($Q)
+              - pattern: (java.sql.Statement $S).executeUpdate($Q, ...)
+              - pattern: (java.sql.Statement $S).addBatch($Q)
+              - pattern: (java.sql.Connection $C).prepareStatement($Q, ...)
+              - pattern: (java.sql.Connection $C).prepareCall($Q, ...)
+              - pattern: $T.queryForObject($Q, ...)
+              - pattern: $T.queryForList($Q, ...)
+              - pattern: $T.queryForMap($Q, ...)
+              - pattern: $T.queryForRowSet($Q, ...)
+              - pattern: $T.queryForLong($Q, ...)
+              - pattern: $T.queryForInt($Q, ...)
+              - pattern: $T.batchUpdate($Q, ...)
+              - pattern: (JdbcTemplate $T).query($Q, ...)
+              - pattern: (JdbcTemplate $T).update($Q, ...)
+              - pattern: (JdbcTemplate $T).execute($Q, ...)
+              - pattern: $X.JDBCtemplate.$M($Q, ...)
+              - pattern: (EntityManager $E).createQuery($Q, ...)
+              - pattern: (EntityManager $E).createNativeQuery($Q, ...)
+          - focus-metavariable: $Q
+
+  - id: saber-java-cmdi
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Request data reaches an operating system command.
+    metadata: { cwe: "CWE-78" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (Runtime $R).exec($A, ...)
+              - pattern: (Runtime $R).exec($B, $A, ...)
+              - pattern: new ProcessBuilder($A, ...)
+              - pattern: (ProcessBuilder $P).command($A, ...)
+          - focus-metavariable: $A
+
+  - id: saber-java-path-traversal
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Request data reaches a file path.
+    metadata: { cwe: "CWE-22" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Integer.parseInt(...)
+          - pattern: org.apache.commons.io.FilenameUtils.getName(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new java.io.File($P)
+              - pattern: new java.io.File($DIR, $P)
+              - pattern: new java.io.FileInputStream($P)
+              - pattern: new java.io.FileOutputStream($P, ...)
+              - pattern: new java.io.FileReader($P, ...)
+              - pattern: new java.io.FileWriter($P, ...)
+              - pattern: java.nio.file.Paths.get($P, ...)
+              - pattern: java.nio.file.Path.of($P, ...)
+          - focus-metavariable: $P
+
+  - id: saber-java-ldap
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Request data reaches an LDAP filter.
+    metadata: { cwe: "CWE-90" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (javax.naming.directory.DirContext $C).search($B, $F, ...)
+              - pattern: (javax.naming.directory.InitialDirContext $C).search($B, $F, ...)
+              - pattern: (javax.naming.ldap.LdapContext $C).search($B, $F, ...)
+          - focus-metavariable: $F
+
+  - id: saber-java-xpath
+    mode: taint
+    languages: [java]
+    severity: ERROR
+    message: Request data reaches an XPath expression.
+    metadata: { cwe: "CWE-643" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (javax.xml.xpath.XPath $X).evaluate($Q, ...)
+              - pattern: (javax.xml.xpath.XPath $X).compile($Q)
+          - focus-metavariable: $Q
+
+  - id: saber-java-trust-boundary
+    mode: taint
+    languages: [java]
+    severity: WARNING
+    message: Request data is stored in the server session without validation.
+    metadata: { cwe: "CWE-501" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (HttpServletRequest $R).getSession(...).setAttribute($K, $V)
+              - pattern: (HttpServletRequest $R).getSession(...).putValue($K, $V)
+              - pattern: (HttpSession $S).setAttribute($K, $V)
+              - pattern: (HttpSession $S).putValue($K, $V)
+          - focus-metavariable: [$K, $V]
+
+  - id: saber-java-xss
+    mode: taint
+    languages: [java]
+    severity: WARNING
+    message: Request data is written to the response without encoding.
+    metadata: { cwe: "CWE-79" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: Integer.parseInt(...)
+          - pattern: org.owasp.esapi.ESAPI.encoder().encodeForHTML(...)
+          - pattern: org.owasp.encoder.Encode.$M(...)
+          - pattern: org.apache.commons.text.StringEscapeUtils.escapeHtml4(...)
+          - pattern: org.apache.commons.lang.StringEscapeUtils.escapeHtml(...)
+          - pattern: org.springframework.web.util.HtmlUtils.htmlEscape(...)
+          - pattern: $X.encodeForHTML(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: (HttpServletResponse $R).getWriter().$M(..., $D, ...)
+              - pattern: (HttpServletResponse $R).getOutputStream().$M($D, ...)
+              - pattern: (java.io.PrintWriter $W).$M(..., $D, ...)
+          - focus-metavariable: $D
+
+  - id: saber-java-open-redirect
+    mode: taint
+    languages: [java]
+    severity: WARNING
+    message: Request data decides where the user is redirected.
+    metadata: { cwe: "CWE-601" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern: (HttpServletResponse $R).sendRedirect($U)
+          - focus-metavariable: $U
+
+  - id: saber-java-weak-random
+    languages: [java]
+    severity: WARNING
+    message: Predictable random numbers. Use SecureRandom for anything security related.
+    metadata: { cwe: "CWE-330" }
+    pattern-either:
+      - pattern: new java.util.Random(...)
+      - pattern: java.lang.Math.random()
+      - pattern: Math.random()

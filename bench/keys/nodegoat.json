@@ -1,0 +1,67 @@
+[
+ {
+  "path": "app/routes/contributions.js",
+  "line": 32,
+  "name": "eval preTax"
+ },
+ {
+  "path": "app/routes/contributions.js",
+  "line": 33,
+  "name": "eval afterTax"
+ },
+ {
+  "path": "app/routes/contributions.js",
+  "line": 34,
+  "name": "eval roth"
+ },
+ {
+  "path": "app/data/allocations-dao.js",
+  "line": 78,
+  "name": "NoSQL $where injection"
+ },
+ {
+  "path": "app/routes/index.js",
+  "line": 72,
+  "name": "open redirect"
+ },
+ {
+  "path": "app/routes/research.js",
+  "line": 16,
+  "name": "SSRF"
+ },
+ {
+  "path": "app/routes/profile.js",
+  "line": 59,
+  "name": "ReDoS"
+ },
+ {
+  "path": "app/routes/session.js",
+  "line": 64,
+  "name": "log injection"
+ },
+ {
+  "path": "app/routes/index.js",
+  "line": 55,
+  "name": "benefits without admin check"
+ },
+ {
+  "path": "app/routes/index.js",
+  "line": 63,
+  "name": "allocations IDOR"
+ },
+ {
+  "path": "server.js",
+  "line": 137,
+  "name": "template autoescape off"
+ },
+ {
+  "path": "config/env/all.js",
+  "line": 8,
+  "name": "hardcoded session secret"
+ },
+ {
+  "path": "config/env/all.js",
+  "line": 9,
+  "name": "hardcoded crypto key"
+ }
+]

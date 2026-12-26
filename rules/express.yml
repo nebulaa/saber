@@ -1,16 +1,27 @@
+# Data-flow and configuration rules for Node, Express and Angular.
 rules:
   - id: saber-express-command-injection
     mode: taint
     languages: [javascript, typescript]
     severity: ERROR
     message: Request data reaches a shell command.
-    metadata:
-      cwe: "CWE-78"
-    pattern-sources:
+    metadata: { cwe: "CWE-78" }
+    options: { taint_intrafile: true }
+    pattern-sources: &src
       - pattern-either:
-          - pattern: $REQ.query
-          - pattern: $REQ.body
-          - pattern: $REQ.params
+          - pattern: req.query
+          - pattern: req.body
+          - pattern: req.params
+          - pattern: req.headers
+          - pattern: req.cookies
+          - pattern: request.query
+          - pattern: request.body
+          - pattern: request.params
+    pattern-sanitizers: &san
+      - pattern-either:
+          - pattern: parseInt(...)
+          - pattern: Number(...)
+          - pattern: parseFloat(...)
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -19,3 +30,202 @@ rules:
               - pattern: $CP.exec($CMD, ...)
               - pattern: $CP.execSync($CMD, ...)
           - focus-metavariable: $CMD
+
+  - id: saber-js-sqli
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Request data is built into a SQL statement. Use replacements or bind parameters.
+    metadata: { cwe: "CWE-89" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.query($Q, ...)
+              - pattern: $DB.sequelize.query($Q, ...)
+              - pattern: $DB.raw($Q, ...)
+              - pattern: $DB.$queryRawUnsafe($Q, ...)
+          - focus-metavariable: $Q
+
+  - id: saber-js-nosql
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Request data reaches a database query object, so query operators can be injected.
+    metadata: { cwe: "CWE-943" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: parseInt(...)
+          - pattern: Number(...)
+          - pattern: String(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $C.find($Q, ...)
+              - pattern: $C.findOne($Q, ...)
+              - pattern: $C.update($Q, ...)
+              - pattern: $C.updateOne($Q, ...)
+              - pattern: $C.updateMany($Q, ...)
+              - pattern: $C.deleteOne($Q, ...)
+              - pattern: $C.deleteMany($Q, ...)
+              - pattern: $C.remove($Q, ...)
+              - pattern: $C.count($Q, ...)
+          - focus-metavariable: $Q
+
+  - id: saber-js-where-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A $where clause built from a variable runs it as JavaScript in the database.
+    metadata: { cwe: "CWE-943" }
+    patterns:
+      - pattern: "{ $where: $V }"
+      - pattern-not: '{ $where: "..." }'
+
+  - id: saber-js-code-injection
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Request data is evaluated as code.
+    metadata: { cwe: "CWE-94" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: eval($C)
+              - pattern: new Function(..., $C)
+              - pattern: vm.runInContext($C, ...)
+              - pattern: vm.runInNewContext($C, ...)
+              - pattern: safeEval($C, ...)
+          - focus-metavariable: $C
+
+  - id: saber-js-path-traversal
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Request data reaches a file path.
+    metadata: { cwe: "CWE-22" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: parseInt(...)
+          - pattern: Number(...)
+          - pattern: path.basename(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RES.sendFile($P, ...)
+              - pattern: $RES.download($P, ...)
+              - pattern: fs.$F($P, ...)
+          - focus-metavariable: $P
+
+  - id: saber-js-open-redirect
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Request data decides where the user is redirected.
+    metadata: { cwe: "CWE-601" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern: $RES.redirect($U)
+          - focus-metavariable: $U
+
+  - id: saber-js-ssrf
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Request data decides which URL the server fetches.
+    metadata: { cwe: "CWE-918" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($U, ...)
+              - pattern: axios.$M($U, ...)
+              - pattern: needle.get($U, ...)
+              - pattern: request.get($U, ...)
+              - pattern: http.get($U, ...)
+          - focus-metavariable: $U
+
+  - id: saber-js-reflected-xss
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Request data is written to an HTML response without encoding.
+    metadata: { cwe: "CWE-79" }
+    options: { taint_intrafile: true }
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: parseInt(...)
+          - pattern: Number(...)
+          - pattern: escape(...)
+          - pattern: encodeURIComponent(...)
+          - pattern: sanitizeHtml(...)
+          - pattern: DOMPurify.sanitize(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: res.send(<... $D + $E ...>)
+              - pattern: res.write($D)
+          - focus-metavariable: $D
+
+  - id: saber-js-unsafe-deserialization
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: node-serialize runs functions found in the data.
+    metadata: { cwe: "CWE-502" }
+    patterns:
+      - pattern: $S.unserialize(...)
+      - pattern-inside: |
+          $S = require('node-serialize')
+          ...
+
+  - id: saber-js-xxe
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: XML is parsed with entity expansion enabled.
+    metadata: { cwe: "CWE-611" }
+    pattern-either:
+      - pattern: "$L.parseXmlString($D, {..., noent: true, ...})"
+      - pattern: "$L.parseXml($D, {..., noent: true, ...})"
+
+  - id: saber-angular-trust-bypass
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Angular sanitization is bypassed. Any user-controlled part of this value is script injection.
+    metadata: { cwe: "CWE-79" }
+    patterns:
+      - pattern-either:
+          - pattern: $S.bypassSecurityTrustHtml($V)
+          - pattern: $S.bypassSecurityTrustScript($V)
+          - pattern: $S.bypassSecurityTrustUrl($V)
+          - pattern: $S.bypassSecurityTrustResourceUrl($V)
+      - pattern-not: $S.$M("...")
+
+  - id: saber-js-weak-password-hash
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: MD5 and SHA-1 are not safe for passwords or signatures.
+    metadata: { cwe: "CWE-328" }
+    pattern-either:
+      - pattern: $C.createHash('md5')
+      - pattern: $C.createHash('sha1')
+
+  - id: saber-express-directory-listing
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Directory listing exposes every file in the folder.
+    metadata: { cwe: "CWE-548" }
+    pattern: serveIndex(...)

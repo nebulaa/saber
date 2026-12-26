@@ -1,0 +1,906 @@
+{
+  "juice-shop": {
+    "scannersOnly": {
+      "known": 29,
+      "found": 12,
+      "recall": 0.4137931034482759,
+      "reported": 168
+    },
+    "aiOnly": {
+      "known": 29,
+      "found": 13,
+      "recall": 0.4482758620689655,
+      "reported": 92
+    },
+    "combined": {
+      "known": 29,
+      "found": 19,
+      "recall": 0.6551724137931034,
+      "reported": 260,
+      "missed": [
+        {
+          "path": "frontend/src/app/app.routing.ts",
+          "line": 80,
+          "name": ""
+        },
+        {
+          "path": "frontend/src/app/app.routing.ts",
+          "line": 187,
+          "name": ""
+        },
+        {
+          "path": "frontend/src/app/app.routing.ts",
+          "line": 267,
+          "name": ""
+        },
+        {
+          "path": "lib/insecurity.ts",
+          "line": 124,
+          "name": ""
+        },
+        {
+          "path": "lib/insecurity.ts",
+          "line": 125,
+          "name": ""
+        },
+        {
+          "path": "lib/insecurity.ts",
+          "line": 126,
+          "name": ""
+        },
+        {
+          "path": "models/user.ts",
+          "line": 73,
+          "name": ""
+        },
+        {
+          "path": "routes/chat.ts",
+          "line": 180,
+          "name": ""
+        },
+        {
+          "path": "server.ts",
+          "line": 548,
+          "name": ""
+        },
+        {
+          "path": "server.ts",
+          "line": 769,
+          "name": ""
+        }
+      ]
+    },
+    "failed": 0,
+    "rejected": 0,
+    "findings": [
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any unauthenticated visitor can request /metrics and read the application's internal Prometheus operational data, as the route is registered with no authentication or access-control middleware.",
+        "severity": "medium",
+        "cwe": "CWE-200",
+        "path": "server.ts",
+        "line": 714
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A support account user can set a password that violates the privileged-account policy, because the failed check only logs to the console and the change request is still sent.",
+        "severity": "low",
+        "cwe": "CWE-521",
+        "path": "frontend/src/app/change-password/change-password.component.ts",
+        "line": 94
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated visitor can list the encryption keys directory and then request its files through the /encryptionkeys/:file route.",
+        "severity": "high",
+        "cwe": "CWE-548",
+        "path": "server.ts",
+        "line": 300
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated visitor can download server log files, whose names are listed by the directory index on /support/logs, and read any sensitive request data in them.",
+        "severity": "high",
+        "cwe": "CWE-532",
+        "path": "server.ts",
+        "line": 306
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated visitor can browse the ftp directory and discover files to request through the public file routes.",
+        "severity": "medium",
+        "cwe": "CWE-548",
+        "path": "server.ts",
+        "line": 292
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who knows this hardcoded cookie-signing secret can forge signed cookies that the server will accept as genuine.",
+        "severity": "medium",
+        "cwe": "CWE-798",
+        "path": "server.ts",
+        "line": 319
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated client can submit ZIP, XML and YAML files to the server-side upload processors, because the route has no authentication middleware.",
+        "severity": "medium",
+        "cwe": "CWE-306",
+        "path": "server.ts",
+        "line": 339
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can read the blocked README.md by percent-encoding part of its name (for example README%2Emd), which passes this check and is then decoded by express.static.",
+        "severity": "low",
+        "cwe": "CWE-178",
+        "path": "server.ts",
+        "line": 275
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated client can get files written to the server's disk, because the disk upload runs before the user identity check.",
+        "severity": "low",
+        "cwe": "CWE-696",
+        "path": "server.ts",
+        "line": 342
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An anonymous user can likely register as an administrator by sending a role field to POST /api/Users, because nothing here restricts which attributes the auto-generated create endpoint accepts.",
+        "severity": "critical",
+        "cwe": "CWE-915",
+        "path": "server.ts",
+        "line": 452
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated user can modify any product through PUT /api/Products/:id, because only DELETE is blocked on the auto-generated item route.",
+        "severity": "high",
+        "cwe": "CWE-862",
+        "path": "server.ts",
+        "line": 401
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A logged-in user can overwrite and reassign another user's address by ID, because the generic update performs no ownership check.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "server.ts",
+        "line": 480
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in user can read or delete other users' basket items by ID, because only authentication is checked.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "server.ts",
+        "line": 389
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can bypass the password-reset rate limit by rotating X-Forwarded-For, because proxy headers are trusted and determine the client IP used as the limiter key.",
+        "severity": "medium",
+        "cwe": "CWE-348",
+        "path": "server.ts",
+        "line": 376
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in user can delete other users' feedback by ID, because there is no ownership or role check.",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "server.ts",
+        "line": 391
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in user can list all user accounts and their attributes other than password and TOTP secret, because no role check is applied.",
+        "severity": "medium",
+        "cwe": "CWE-862",
+        "path": "server.ts",
+        "line": 393
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in user can read every user's complaints, because the list endpoint has no role or ownership restriction.",
+        "severity": "medium",
+        "cwe": "CWE-862",
+        "path": "server.ts",
+        "line": 411
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated user can retrieve other users' recycling requests by supplying their IDs.",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "server.ts",
+        "line": 418
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated user can modify hints through PUT /api/Hints/:id, because only GET and DELETE are denied.",
+        "severity": "medium",
+        "cwe": "CWE-862",
+        "path": "server.ts",
+        "line": 407
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated user can create product reviews, as the route applies no authentication middleware.",
+        "severity": "medium",
+        "cwe": "CWE-306",
+        "path": "server.ts",
+        "line": 671
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who reads the shipped frontend bundle can recover the hardcoded password for [email] (line 72) and log in as that account, assuming the redacted literal is the real password.",
+        "severity": "critical",
+        "cwe": "CWE-798",
+        "path": "frontend/src/app/login/login.component.ts",
+        "line": 73
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The implicit OAuth request sends no state value, so the callback cannot tie the response to this browser, and an attacker can send a victim a callback link with the attacker's token to log them into t",
+        "severity": "medium",
+        "cwe": "CWE-352",
+        "path": "frontend/src/app/login/login.component.ts",
+        "line": 173
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "No allowed algorithm is specified, so if the installed JWT library honours the token's alg header (as older express-jwt releases do), an attacker can forge tokens with alg none or HS256 signed with th",
+        "severity": "critical",
+        "cwe": "CWE-347",
+        "path": "lib/insecurity.ts",
+        "line": 52
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Verification passes no expected algorithm, so if the installed jws version takes it from the token header, an attacker can forge a token (for example HS256 keyed with the public key) with any role, su",
+        "severity": "critical",
+        "cwe": "CWE-347",
+        "path": "lib/insecurity.ts",
+        "line": 55
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Without an algorithm allowlist, a forged token accepted by an older jsonwebtoken release is stored as an authenticated session, letting an attacker impersonate any user.",
+        "severity": "critical",
+        "cwe": "CWE-347",
+        "path": "lib/insecurity.ts",
+        "line": 189
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Data hashed with this unsalted MD5 helper, such as passwords, can be cracked quickly by an attacker who obtains the hashes.",
+        "severity": "high",
+        "cwe": "CWE-916",
+        "path": "lib/insecurity.ts",
+        "line": 41
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to the source can compute valid HMACs with the hardcoded key and forge any value protected by it.",
+        "severity": "medium",
+        "cwe": "CWE-798",
+        "path": "lib/insecurity.ts",
+        "line": 42
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "This single-pass regex sanitizer can be bypassed with nested or crafted markup, allowing script injection wherever its output is rendered as HTML.",
+        "severity": "high",
+        "cwe": "CWE-79",
+        "path": "lib/insecurity.ts",
+        "line": 59
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The user's email is taken from a client-controlled header, so an attacker can claim to be another user wherever this value is trusted.",
+        "severity": "medium",
+        "cwe": "CWE-290",
+        "path": "lib/insecurity.ts",
+        "line": 94
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Coupons are only Z85-encoded and not signed, so anyone can create a coupon for the current month with a discount of up to 99 percent.",
+        "severity": "high",
+        "cwe": "CWE-345",
+        "path": "lib/insecurity.ts",
+        "line": 99
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The substring check lets an attacker redirect users to an arbitrary site by embedding an allowed URL in the query string or path of a malicious URL.",
+        "severity": "medium",
+        "cwe": "CWE-601",
+        "path": "lib/insecurity.ts",
+        "line": 136
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A session is issued even when verification.verified is false, so anyone who knows a victim's credential ID can log in as them with an assertion carrying an invalid signature.",
+        "severity": "critical",
+        "cwe": "CWE-287",
+        "path": "routes/passkey.ts",
+        "line": 222
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An authenticated attacker can register a victim's credential ID with their own key, overwriting the victim's public key without an ownership check, and then log in as the victim.",
+        "severity": "critical",
+        "cwe": "CWE-639",
+        "path": "routes/passkey.ts",
+        "line": 142
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The expected WebAuthn origin and RP ID come from request headers such as X-Forwarded-Host and Host, so whoever submits a ceremony can choose the values it is checked against and defeat origin binding.",
+        "severity": "medium",
+        "cwe": "CWE-346",
+        "path": "routes/passkey.ts",
+        "line": 33
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who obtains a session token can read the user's password hash and TOTP secret from it, because the full user record (which lines 66, 107 and 152 show includes both) is put into the signed token",
+        "severity": "medium",
+        "cwe": "CWE-522",
+        "path": "routes/2fa.ts",
+        "line": 42
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker who knows the password and observes a victim's one-time code can reuse it within the tolerance window, because accepted codes are never marked as used.",
+        "severity": "low",
+        "cwe": "CWE-294",
+        "path": "routes/2fa.ts",
+        "line": 31
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker holding a valid session token can take over the account by omitting the `current` parameter, which skips the current-password check and sets a new password.",
+        "severity": "high",
+        "cwe": "CWE-620",
+        "path": "routes/changePassword.ts",
+        "line": 39
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The security answer is linked to an account by a client-supplied UserId in a separate request, so unless the server checks ownership (not visible in this file), an attacker could set a security answer",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "frontend/src/app/register/register.component.ts",
+        "line": 108
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker who knows an OAuth user's email can compute their password (Base64 of the reversed email, also used at line 47) and log in to their account without OAuth.",
+        "severity": "critical",
+        "cwe": "CWE-1391",
+        "path": "frontend/src/app/oauth/oauth.component.ts",
+        "line": 31
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who reads the source can send the hardcoded `key` query parameter to pass this check and reach the key-gated branch, although the visible code does not show what that branch protects beyond ret",
+        "severity": "low",
+        "cwe": "CWE-798",
+        "path": "routes/verify.ts",
+        "line": 100
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can check out another user's basket by changing the id in the URL, because ownership is never checked, which consumes its items and clears its coupon.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/order.ts",
+        "line": 35
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can set UserId in the request body to another user's id and pay for an order from that user's wallet, since this handler never ties it to the authenticated user.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/order.ts",
+        "line": 148
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker with a negative quantity in a basket item can produce a negative order total, so that the wallet decrement adds funds to the wallet, as quantity is never checked at checkout.",
+        "severity": "high",
+        "cwe": "CWE-20",
+        "path": "routes/order.ts",
+        "line": 93
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can send concurrent checkouts that all pass the balance check before any decrement, spending the same wallet funds more than once.",
+        "severity": "medium",
+        "cwe": "CWE-367",
+        "path": "routes/order.ts",
+        "line": 149
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can omit paymentId or send any value other than 'wallet' to place an order with no payment check here and still have bonus points credited to the wallet.",
+        "severity": "medium",
+        "cwe": "CWE-840",
+        "path": "routes/order.ts",
+        "line": 147
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can forge couponData with a hardcoded campaign code and its timestamp to get up to 75% off at any time, because the current date is never checked.",
+        "severity": "medium",
+        "cwe": "CWE-602",
+        "path": "routes/order.ts",
+        "line": 201
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who reads this frontend tutorial code can learn the administrator password (with the email on line 43) and, as the tutorial describes, log in as admin.",
+        "severity": "high",
+        "cwe": "CWE-798",
+        "path": "frontend/src/hacking-instructor/challenges/passwordStrength.ts",
+        "line": 73
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated attacker can inject SQL through the email field to bypass the password check and log in as any user, including an administrator without TOTP enabled.",
+        "severity": "critical",
+        "cwe": "CWE-89",
+        "path": "routes/login.ts",
+        "line": 34
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can redeem expired campaign coupons (up to 75% off) by reading the codes and dates hardcoded in this file and setting their device clock to a campaign date, because this component checks v",
+        "severity": "medium",
+        "cwe": "CWE-602",
+        "path": "frontend/src/app/payment/payment.component.ts",
+        "line": 164
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to server, proxy or monitoring logs that record request URLs can read users' current and new passwords, because the password change sends them in a GET query string.",
+        "severity": "medium",
+        "cwe": "CWE-598",
+        "path": "frontend/src/app/Services/user.service.ts",
+        "line": 54
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any visitor, without logging in, can navigate to #/web3-sandbox and load what appears from its name to be a development smart-contract sandbox, since the route has no guard.",
+        "severity": "low",
+        "cwe": "CWE-489",
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 245
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone can decode the obfuscated path from the client bundle and open the hidden token sale page, which this route protects only by secrecy of its URL.",
+        "severity": "low",
+        "cwe": "CWE-656",
+        "path": "frontend/src/app/app.routing.ts",
+        "line": 306
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A customer can get deluxe membership without paying by omitting paymentMode or sending a value other than 'wallet' or 'card', which skips both payment branches and still upgrades the role.",
+        "severity": "high",
+        "cwe": "CWE-840",
+        "path": "routes/deluxe.ts",
+        "line": 34
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who passes the security question receives the whole user record, which can include the password hash and TOTP secret, potentially letting them defeat the victim's two-factor authentication.",
+        "severity": "high",
+        "cwe": "CWE-200",
+        "path": "routes/resetPassword.ts",
+        "line": 46
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated attacker who knows an email address and guesses or researches the security answer can reset that account's password, since no emailed token or second factor is required.",
+        "severity": "medium",
+        "cwe": "CWE-640",
+        "path": "routes/resetPassword.ts",
+        "line": 41
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An authenticated user can set `layout` to an arbitrary server path that passes the weak substring blocklist and is spread into res.render, disclosing the start of local files.",
+        "severity": "high",
+        "cwe": "CWE-22",
+        "path": "routes/dataErasure.ts",
+        "line": 104
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone holding a user's session can file a data deletion request for that account, because the submitted security answer is never verified.",
+        "severity": "medium",
+        "cwe": "CWE-306",
+        "path": "routes/dataErasure.ts",
+        "line": 83
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An authenticated user can add items to another user's basket by sending duplicate BasketId keys, because the ownership check reads the first value while line 42 saves the last one.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/basketItems.ts",
+        "line": 37
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An authenticated user can modify items in another user's basket by supplying their item id, because this update middleware loads the item by id and calls next() without ever checking that it belongs t",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/basketItems.ts",
+        "line": 68
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user can set a negative item quantity, which passes both the per-user limit and stock checks and can reduce the basket total or make it negative.",
+        "severity": "medium",
+        "cwe": "CWE-20",
+        "path": "routes/basketItems.ts",
+        "line": 95
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A malicious website can change a logged-in user's username by submitting a cross-site request, because the update is authenticated by the token cookie alone and the handler enforces no CSRF token or O",
+        "severity": "medium",
+        "cwe": "CWE-352",
+        "path": "routes/updateUserProfile.ts",
+        "line": 17
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone reading the frontend bundle can recover what appears to be Bender's password (or a close variant) from this hardcoded literal and try it to log in to that account.",
+        "severity": "medium",
+        "cwe": "CWE-798",
+        "path": "frontend/src/hacking-instructor/challenges/loginBender.ts",
+        "line": 84
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who reads the frontend bundle can get what the surrounding hint indicates is Jim's real password and, with the email shown in this file, log in as Jim.",
+        "severity": "high",
+        "cwe": "CWE-798",
+        "path": "frontend/src/hacking-instructor/challenges/loginJim.ts",
+        "line": 73
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user with any saved card can credit their wallet with an arbitrary amount (or submit a negative one), because the client-supplied balance is added without validation or any charge being made in this",
+        "severity": "high",
+        "cwe": "CWE-602",
+        "path": "routes/wallet.ts",
+        "line": 27
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can read another user's wallet balance by supplying that user's UserId in the request body, unless upstream middleware (not visible in this file) overwrites it with the authenticated user'",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "routes/wallet.ts",
+        "line": 12
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who reads the client-side bundle can get this hardcoded password and, with the email on line 54 ([email]), log in as the testing account.",
+        "severity": "high",
+        "cwe": "CWE-798",
+        "path": "frontend/src/hacking-instructor/challenges/exposedCredentials.ts",
+        "line": 60
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can list another user's addresses by sending that user's UserId in the body, unless upstream middleware (not shown in this file) overwrites it with the authenticated identity.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/address.ts",
+        "line": 11
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can read another user's address by supplying its id and the owner's UserId, unless upstream middleware (not shown) overwrites UserId from the authenticated session.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/address.ts",
+        "line": 18
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can delete another user's address by supplying its id and the owner's UserId, unless upstream middleware (not shown) overwrites UserId from the authenticated session.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/address.ts",
+        "line": 29
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can set a crafted username that gets past the legacy sanitizer and stores script that may execute wherever the username is rendered unescaped.",
+        "severity": "medium",
+        "cwe": "CWE-79",
+        "path": "models/user.ts",
+        "line": 49
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can store script markup in their email address, because one branch of the setter saves it without sanitization, leading to stored XSS wherever it is rendered as HTML.",
+        "severity": "high",
+        "cwe": "CWE-79",
+        "path": "models/user.ts",
+        "line": 67
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The user ID is taken from a JWT that is decoded without signature verification here, so an attacker can forge a token with another user's ID and be treated as that user when querying orders and loadin",
+        "severity": "high",
+        "cwe": "CWE-347",
+        "path": "routes/chat.ts",
+        "line": 45
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Ownership is checked against an email with its vowels masked, so a user whose email differs from a victim's only in vowels can read the victim's order if they know its ID.",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "routes/chat.ts",
+        "line": 170
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The coupon tool enforces no discount limit or eligibility check in code, so a user who manipulates the chatbot through prompt injection can mint a coupon with an arbitrary discount.",
+        "severity": "high",
+        "cwe": "CWE-602",
+        "path": "routes/chat.ts",
+        "line": 185
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The client controls the whole message history, including message roles, so an attacker can forge assistant turns, tool results or possibly system messages to get around the chatbot's coupon rules.",
+        "severity": "medium",
+        "cwe": "CWE-20",
+        "path": "routes/chat.ts",
+        "line": 192
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can post product reviews under any other user's email, because the author is taken from the request body and never enforced against the authenticated user (the comparison on line 19 is a d",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "routes/createProductReviews.ts",
+        "line": 26
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A malicious page can load this cookie-authenticated endpoint as a script with a callback parameter and read the logged-in victim's user data cross-origin, wherever the browser sends the token cookie w",
+        "severity": "high",
+        "cwe": "CWE-352",
+        "path": "routes/currentUser.ts",
+        "line": 58
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The unrestricted fields parameter lets anyone holding or riding a session (including through the JSONP callback) retrieve any property of the stored user record, such as the password hash or TOTP secr",
+        "severity": "high",
+        "cwe": "CWE-200",
+        "path": "routes/currentUser.ts",
+        "line": 31
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Unless upstream middleware (not shown) overwrites req.body.UserId with the authenticated identity, an attacker can supply another user's ID and list that user's saved cards (names, expiry dates, last ",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/payment.ts",
+        "line": 21
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Unless upstream middleware (not shown) binds req.body.UserId to the session, an attacker can read another user's card details by supplying that user's ID and the card ID.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/payment.ts",
+        "line": 41
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Unless upstream middleware (not shown) binds req.body.UserId to the session, an attacker can delete another user's saved card by supplying that user's ID and the card ID.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/payment.ts",
+        "line": 70
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who can read the source can derive the wallet's private key from the hardcoded mnemonic, giving control of the wallet and its assets and letting them submit the key that this endpoint checks fo",
+        "severity": "high",
+        "cwe": "CWE-798",
+        "path": "routes/checkKeys.ts",
+        "line": 10
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker who registers an email that differs from a victim's only in which vowels it uses gets the same masked value (line 22), so their data export includes the victim's orders.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/dataExport.ts",
+        "line": 33
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A logged-in user can export another user's memories by sending that user's id as UserId in the request body, unless middleware outside this file overwrites it with the authenticated user's id.",
+        "severity": "medium",
+        "cwe": "CWE-639",
+        "path": "routes/dataExport.ts",
+        "line": 26
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user whose email differs from a victim's only in which vowels it uses gets the same masked value, so they can register that address and read the victim's order history.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "routes/orderHistory.ts",
+        "line": 16
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A logged-in user can make the server request any URL, including internal or loopback services, and read a successful response from the publicly served upload file.",
+        "severity": "high",
+        "cwe": "CWE-918",
+        "path": "routes/profileImageUrlUpload.ts",
+        "line": 24
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A logged-in user can have the server save a remote SVG containing script under the public assets path, causing stored XSS when someone opens that file directly.",
+        "severity": "high",
+        "cwe": "CWE-79",
+        "path": "routes/profileImageUrlUpload.ts",
+        "line": 28
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A logged-in user can store an arbitrary unvalidated string as their profile image by submitting a URL whose fetch fails.",
+        "severity": "medium",
+        "cwe": "CWE-20",
+        "path": "routes/profileImageUrlUpload.ts",
+        "line": 36
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A malicious site can change a victim's profile image and trigger server-side fetches through a forged request, because this handler authenticates by cookie alone and checks no CSRF token or origin.",
+        "severity": "medium",
+        "cwe": "CWE-352",
+        "path": "routes/profileImageUrlUpload.ts",
+        "line": 21
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who can read feedback comments can largely recover the author's identifier (apparently an email address), because only its first three characters are masked.",
+        "severity": "low",
+        "cwe": "CWE-359",
+        "path": "data/datacreator.ts",
+        "line": 594
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to the logs can read a user's plaintext security answer, which is written there with the UserId when the insert fails.",
+        "severity": "low",
+        "cwe": "CWE-532",
+        "path": "data/datacreator.ts",
+        "line": 708
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker who can get a chosen lastLoginIp value into a user's token (for example through a client-supplied IP header recorded at login, if the server accepts it unsanitised) can run script in that ",
+        "severity": "medium",
+        "cwe": "CWE-79",
+        "path": "frontend/src/app/last-login-ip/last-login-ip.component.ts",
+        "line": 40
+      }
+    ]
+  }
+}

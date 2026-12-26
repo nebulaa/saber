@@ -1,0 +1,374 @@
+{
+  "benchmark-python": {
+    "dev": {
+      "categories": {
+        "pathtraver": {
+          "tp": 15,
+          "fp": 30,
+          "fn": 13,
+          "tn": 27
+        },
+        "sqli": {
+          "tp": 2,
+          "fp": 4,
+          "fn": 0,
+          "tn": 0
+        },
+        "xpathi": {
+          "tp": 18,
+          "fp": 23,
+          "fn": 12,
+          "tn": 42
+        },
+        "weakrand": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 0,
+          "tn": 113
+        },
+        "hash": {
+          "tp": 34,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 0,
+          "tn": 5
+        },
+        "redirect": {
+          "tp": 8,
+          "fp": 5,
+          "fn": 2,
+          "tn": 3
+        },
+        "trustbound": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 5,
+          "tn": 3
+        },
+        "codeinj": {
+          "tp": 10,
+          "fp": 18,
+          "fn": 0,
+          "tn": 0
+        },
+        "ldapi": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 2,
+          "tn": 7
+        },
+        "deserialization": {
+          "tp": 9,
+          "fp": 7,
+          "fn": 0,
+          "tn": 13
+        },
+        "xss": {
+          "tp": 8,
+          "fp": 9,
+          "fn": 5,
+          "tn": 22
+        },
+        "cmdi": {
+          "tp": 5,
+          "fp": 5,
+          "fn": 0,
+          "tn": 0
+        },
+        "xxe": {
+          "tp": 5,
+          "fp": 9,
+          "fn": 0,
+          "tn": 0
+        }
+      },
+      "recall": 0.8251121076233184,
+      "falsePositiveRate": 0.29846938775510207,
+      "precision": 0.6112956810631229,
+      "score": 0.3424928636728297
+    },
+    "holdout": {
+      "categories": {
+        "pathtraver": {
+          "tp": 26,
+          "fp": 20,
+          "fn": 11,
+          "tn": 26
+        },
+        "sqli": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 0,
+          "tn": 0
+        },
+        "xpathi": {
+          "tp": 13,
+          "fp": 27,
+          "fn": 8,
+          "tn": 43
+        },
+        "xxe": {
+          "tp": 3,
+          "fp": 11,
+          "fn": 0,
+          "tn": 0
+        },
+        "weakrand": {
+          "tp": 51,
+          "fp": 0,
+          "fn": 0,
+          "tn": 114
+        },
+        "hash": {
+          "tp": 37,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "tn": 10
+        },
+        "redirect": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 1,
+          "tn": 5
+        },
+        "trustbound": {
+          "tp": 7,
+          "fp": 3,
+          "fn": 3,
+          "tn": 6
+        },
+        "codeinj": {
+          "tp": 10,
+          "fp": 15,
+          "fn": 0,
+          "tn": 0
+        },
+        "ldapi": {
+          "tp": 7,
+          "fp": 2,
+          "fn": 2,
+          "tn": 4
+        },
+        "deserialization": {
+          "tp": 9,
+          "fp": 5,
+          "fn": 0,
+          "tn": 11
+        },
+        "xss": {
+          "tp": 11,
+          "fp": 10,
+          "fn": 7,
+          "tn": 17
+        },
+        "cmdi": {
+          "tp": 8,
+          "fp": 2,
+          "fn": 0,
+          "tn": 0
+        }
+      },
+      "recall": 0.8602620087336245,
+      "falsePositiveRate": 0.2849740932642487,
+      "precision": 0.6416938110749185,
+      "score": 0.3779919521767348
+    },
+    "devMedium": {
+      "categories": {
+        "pathtraver": {
+          "tp": 15,
+          "fp": 30,
+          "fn": 13,
+          "tn": 27
+        },
+        "sqli": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1,
+          "tn": 4
+        },
+        "xpathi": {
+          "tp": 18,
+          "fp": 23,
+          "fn": 12,
+          "tn": 42
+        },
+        "weakrand": {
+          "tp": 48,
+          "fp": 0,
+          "fn": 0,
+          "tn": 113
+        },
+        "hash": {
+          "tp": 34,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 0,
+          "tn": 5
+        },
+        "redirect": {
+          "tp": 8,
+          "fp": 5,
+          "fn": 2,
+          "tn": 3
+        },
+        "trustbound": {
+          "tp": 3,
+          "fp": 7,
+          "fn": 5,
+          "tn": 3
+        },
+        "codeinj": {
+          "tp": 6,
+          "fp": 10,
+          "fn": 4,
+          "tn": 8
+        },
+        "ldapi": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 2,
+          "tn": 7
+        },
+        "deserialization": {
+          "tp": 3,
+          "fp": 4,
+          "fn": 6,
+          "tn": 16
+        },
+        "xss": {
+          "tp": 8,
+          "fp": 9,
+          "fn": 5,
+          "tn": 22
+        },
+        "cmdi": {
+          "tp": 5,
+          "fp": 1,
+          "fn": 0,
+          "tn": 4
+        },
+        "xxe": {
+          "tp": 3,
+          "fp": 4,
+          "fn": 2,
+          "tn": 5
+        }
+      },
+      "recall": 0.7668161434977578,
+      "falsePositiveRate": 0.2372448979591837,
+      "precision": 0.6477272727272727,
+      "score": 0.4127309589109248
+    },
+    "holdoutMedium": {
+      "categories": {
+        "pathtraver": {
+          "tp": 26,
+          "fp": 20,
+          "fn": 11,
+          "tn": 26
+        },
+        "sqli": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 1,
+          "tn": 7
+        },
+        "xpathi": {
+          "tp": 13,
+          "fp": 27,
+          "fn": 8,
+          "tn": 43
+        },
+        "xxe": {
+          "tp": 2,
+          "fp": 6,
+          "fn": 1,
+          "tn": 5
+        },
+        "weakrand": {
+          "tp": 51,
+          "fp": 0,
+          "fn": 0,
+          "tn": 114
+        },
+        "hash": {
+          "tp": 37,
+          "fp": 0,
+          "fn": 0,
+          "tn": 40
+        },
+        "securecookie": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "tn": 10
+        },
+        "redirect": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 1,
+          "tn": 5
+        },
+        "trustbound": {
+          "tp": 7,
+          "fp": 3,
+          "fn": 3,
+          "tn": 6
+        },
+        "codeinj": {
+          "tp": 6,
+          "fp": 7,
+          "fn": 4,
+          "tn": 8
+        },
+        "ldapi": {
+          "tp": 7,
+          "fp": 2,
+          "fn": 2,
+          "tn": 4
+        },
+        "deserialization": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 1,
+          "tn": 16
+        },
+        "xss": {
+          "tp": 11,
+          "fp": 10,
+          "fn": 7,
+          "tn": 17
+        },
+        "cmdi": {
+          "tp": 5,
+          "fp": 0,
+          "fn": 3,
+          "tn": 2
+        }
+      },
+      "recall": 0.8165938864628821,
+      "falsePositiveRate": 0.21502590673575128,
+      "precision": 0.6925925925925925,
+      "score": 0.5028205957553784
+    },
+    "seconds": 51,
+    "problems": []
+  }
+}

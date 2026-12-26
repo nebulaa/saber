@@ -3,6 +3,9 @@ import { SEVERITIES, type Domain, type Finding, type RawFinding, type Severity }
 
 export const rank = (s: Severity) => SEVERITIES.indexOf(s);
 
+/** Tools name the same weakness with a parent or child CWE. */
+const SAME_AS: Record<string, string> = { "CWE-95": "CWE-94" };
+
 /**
  * Turn per-tool results into one list. Two tools reporting the same weakness on the
  * same line become one finding. Fingerprints survive unrelated line moves.
@@ -13,7 +16,8 @@ export function merge(
 ): Finding[] {
   const merged = new Map<string, Finding>();
   for (const { tool, domain, findings } of results) {
-    for (const f of findings) {
+    for (const raw of findings) {
+      const f = raw.cwe && SAME_AS[raw.cwe] ? { ...raw, cwe: SAME_AS[raw.cwe] } : raw;
       const what = f.package ? `${f.package.name}@${f.package.version}:${f.ruleId}` : (f.cwe ?? `${tool}:${f.ruleId}`);
       const key = [f.category, f.path, f.line ?? "", what].join("|");
       const prev = merged.get(key);

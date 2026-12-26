@@ -19,6 +19,7 @@ node packages/cli/saber.ts doctor
 node packages/cli/saber.ts plan  ./app
 node packages/cli/saber.ts scan  ./app
 node packages/cli/saber.ts triage        # sends code to your model
+node packages/cli/saber.ts review        # model looks for logic flaws
 node packages/cli/saber.ts findings
 ```
 
@@ -38,6 +39,7 @@ Exit codes: 0 clean, 1 error, 2 findings at or above `--fail-on`, 4 incomplete c
 ## What leaves your machine
 
 - `scan`: package names and versions go to api.osv.dev. `--offline` skips that.
+- `review`: whole source files that handle input or access control go to your model, up to `--limit` chunks.
 - `triage`: code around each finding, and functions it calls, go to your model. Secret findings are not sent, and secrets are redacted on a best-effort basis. OpenCode keeps these sessions (archived) in its local database.
 
 ## Safety
@@ -45,6 +47,10 @@ Exit codes: 0 clean, 1 error, 2 findings at or above `--fail-on`, 4 incomplete c
 Scanned projects are treated as hostile: scanners run in containers with read-only source and no network (except OSV-Scanner), scanner config and ignore comments in the target are not honoured, and the triage model has every tool denied. A model dismissal only stands if the lines it cites exist. Nothing is deleted.
 
 Model verdicts are opinions. Check them before acting.
+
+## Accuracy
+
+See `docs/BENCHMARK.md` for measured results and their limits.
 
 ## Development
 

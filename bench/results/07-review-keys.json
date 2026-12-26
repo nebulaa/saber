@@ -1,0 +1,423 @@
+{
+  "dvna": {
+    "scannersOnly": {
+      "known": 14,
+      "found": 9,
+      "recall": 0.6428571428571428,
+      "reported": 13
+    },
+    "aiOnly": {
+      "known": 14,
+      "found": 12,
+      "recall": 0.8571428571428572,
+      "reported": 15
+    },
+    "combined": {
+      "known": 14,
+      "found": 12,
+      "recall": 0.8571428571428572,
+      "reported": 28,
+      "missed": [
+        {
+          "path": "views/app/products.ejs",
+          "line": 20,
+          "name": "reflected XSS"
+        },
+        {
+          "path": "views/app/products.ejs",
+          "line": 50,
+          "name": "stored XSS"
+        }
+      ]
+    },
+    "failed": 0,
+    "rejected": 0,
+    "findings": [
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can forge a password reset token for any user by computing md5 of the username, opening that user's reset form without access to their email.",
+        "severity": "critical",
+        "cwe": "CWE-640",
+        "path": "core/authHandler.js",
+        "line": 49
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can set a new password for any account and take it over by submitting the username with token=md5(username), which is predictable, unexpiring and reusable.",
+        "severity": "critical",
+        "cwe": "CWE-640",
+        "path": "core/authHandler.js",
+        "line": 78
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated attacker can enumerate valid usernames because the forgot-password response differs for existing and non-existing logins.",
+        "severity": "low",
+        "cwe": "CWE-204",
+        "path": "core/authHandler.js",
+        "line": 31
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in non-admin user can call the admin user-listing API, because the route checks only authentication and not the admin role.",
+        "severity": "high",
+        "cwe": "CWE-862",
+        "path": "routes/app.js",
+        "line": 42
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in non-admin user can open the admin user management page, because the route has no admin role check.",
+        "severity": "medium",
+        "cwe": "CWE-862",
+        "path": "routes/app.js",
+        "line": 44
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Signup checks for existing accounts by comparing the submitted username against the email column, while storing it as login and storing req.body.email unchecked, so an attacker can register accounts t",
+        "severity": "medium",
+        "cwe": "CWE-694",
+        "path": "core/passport.js",
+        "line": 57
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can inject SQL through the login field and read arbitrary data from the database.",
+        "severity": "critical",
+        "cwe": "CWE-89",
+        "path": "core/appHandler.js",
+        "line": 10
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can run arbitrary shell commands on the server by adding shell metacharacters to the address field.",
+        "severity": "critical",
+        "cwe": "CWE-78",
+        "path": "core/appHandler.js",
+        "line": 39
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user can submit another user's id and overwrite that account's password, email and name, taking over the account.",
+        "severity": "critical",
+        "cwe": "CWE-639",
+        "path": "core/appHandler.js",
+        "line": 147
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can craft a link on this site that redirects victims to an arbitrary external site for phishing.",
+        "severity": "medium",
+        "cwe": "CWE-601",
+        "path": "core/appHandler.js",
+        "line": 188
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can submit a crafted expression to mathjs.eval, which in vulnerable mathjs versions allows arbitrary code execution on the server.",
+        "severity": "critical",
+        "cwe": "CWE-94",
+        "path": "core/appHandler.js",
+        "line": 197
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who can call this API receives every user's full record, including password hashes.",
+        "severity": "high",
+        "cwe": "CWE-200",
+        "path": "core/appHandler.js",
+        "line": 210
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can upload a crafted serialized payload that executes arbitrary code on the server when deserialized.",
+        "severity": "critical",
+        "cwe": "CWE-502",
+        "path": "core/appHandler.js",
+        "line": 218
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can upload XML with external entities to read server files or make the server send requests.",
+        "severity": "high",
+        "cwe": "CWE-611",
+        "path": "core/appHandler.js",
+        "line": 235
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to the source can read the hardcoded session secret (redacted here) and sign session cookies the server accepts, although impersonating a user also requires a valid server-side sess",
+        "severity": "high",
+        "cwe": "CWE-798",
+        "path": "server.js",
+        "line": 24
+      }
+    ]
+  },
+  "nodegoat": {
+    "scannersOnly": {
+      "known": 13,
+      "found": 6,
+      "recall": 0.46153846153846156,
+      "reported": 16
+    },
+    "aiOnly": {
+      "known": 13,
+      "found": 12,
+      "recall": 0.9230769230769231,
+      "reported": 25
+    },
+    "combined": {
+      "known": 13,
+      "found": 13,
+      "recall": 1,
+      "reported": 41,
+      "missed": []
+    },
+    "failed": 0,
+    "rejected": 0,
+    "findings": [
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in non-admin user can submit benefit updates, because the route checks only login and the isAdmin middleware defined on line 27 is never applied.",
+        "severity": "high",
+        "cwe": "CWE-862",
+        "path": "app/routes/index.js",
+        "line": 56
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Any logged-in non-admin user can open the benefits management page, because the route has no admin check.",
+        "severity": "medium",
+        "cwe": "CWE-862",
+        "path": "app/routes/index.js",
+        "line": 55
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A logged-in user can likely view another user's allocations by changing the userId in the URL, as the route takes the id from the client and applies no ownership check here (the handler is not shown).",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "app/routes/index.js",
+        "line": 63
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can send a logged-in user a /learn?url= link that redirects them to an attacker-controlled site for phishing.",
+        "severity": "medium",
+        "cwe": "CWE-601",
+        "path": "app/routes/index.js",
+        "line": 72
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Passwords are stored in plaintext (and compared directly at line 61), so anyone who can read the users collection or a returned user document obtains every user's password.",
+        "severity": "high",
+        "cwe": "CWE-256",
+        "path": "app/data/user-dao.js",
+        "line": 25
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "If the caller passes a non-string userName from the request, an attacker can use MongoDB operators such as $ne or $regex to try a password against an account without knowing its username.",
+        "severity": "low",
+        "cwe": "CWE-943",
+        "path": "app/data/user-dao.js",
+        "line": 92
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Login keeps the existing session ID, so an attacker who plants a session ID in a victim's browser can use the victim's authenticated session after they log in.",
+        "severity": "high",
+        "cwe": "CWE-384",
+        "path": "app/routes/session.js",
+        "line": 116
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated attacker can find which usernames exist, because unknown usernames and wrong passwords return different error messages.",
+        "severity": "medium",
+        "cwe": "CWE-204",
+        "path": "app/routes/session.js",
+        "line": 85
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Signup accepts one-character passwords, so accounts can be created with passwords that are trivial to guess.",
+        "severity": "medium",
+        "cwe": "CWE-521",
+        "path": "app/routes/session.js",
+        "line": 144
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An unauthenticated attacker can forge log entries by putting newline characters in the username of a failed login.",
+        "severity": "low",
+        "cwe": "CWE-117",
+        "path": "app/routes/session.js",
+        "line": 64
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Template auto-escaping is disabled globally, so an attacker can inject script through any user-controlled value that a view renders without explicit escaping, and run it in other users' sessions.",
+        "severity": "high",
+        "cwe": "CWE-79",
+        "path": "server.js",
+        "line": 137
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Routes are registered with no CSRF protection in front of the cookie-based session, so a malicious site can submit forged state-changing requests as a logged-in user wherever the browser sends the ses",
+        "severity": "medium",
+        "cwe": "CWE-352",
+        "path": "server.js",
+        "line": 132
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "The app is served over plain HTTP, so unless TLS is terminated in front of it, a network attacker can capture login credentials and session cookies.",
+        "severity": "low",
+        "cwe": "CWE-319",
+        "path": "server.js",
+        "line": 145
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user can run arbitrary JavaScript on the server by sending code in the preTax form field, which is passed to eval before any validation.",
+        "severity": "critical",
+        "cwe": "CWE-95",
+        "path": "app/routes/contributions.js",
+        "line": 32
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user can run arbitrary JavaScript on the server by sending code in the afterTax form field, which is passed to eval before any validation.",
+        "severity": "critical",
+        "cwe": "CWE-95",
+        "path": "app/routes/contributions.js",
+        "line": 33
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user can run arbitrary JavaScript on the server by sending code in the roth form field, which is passed to eval before any validation.",
+        "severity": "critical",
+        "cwe": "CWE-95",
+        "path": "app/routes/contributions.js",
+        "line": 34
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker who can submit the profile form can send a long run of digits without '#' as bankRouting, causing catastrophic regex backtracking that blocks the Node.js event loop and stalls the server f",
+        "severity": "high",
+        "cwe": "CWE-1333",
+        "path": "app/routes/profile.js",
+        "line": 59
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can set the url and symbol query parameters to make the server request arbitrary destinations, including internal services, and read the response.",
+        "severity": "high",
+        "cwe": "CWE-918",
+        "path": "app/routes/research.js",
+        "line": 16
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can craft a link whose url parameter points to their own server, so their HTML and script is reflected into this application's origin and runs in the victim's browser.",
+        "severity": "high",
+        "cwe": "CWE-79",
+        "path": "app/routes/research.js",
+        "line": 25
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone who can read the source can log in as the isAdmin account on any deployment seeded by this script, because the admin password is hardcoded (the value is redacted here).",
+        "severity": "high",
+        "cwe": "CWE-798",
+        "path": "artifacts/db-reset.js",
+        "line": 18
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to the console or CI logs of a database reset can read every seeded account's password field, including the admin's.",
+        "severity": "medium",
+        "cwe": "CWE-532",
+        "path": "artifacts/db-reset.js",
+        "line": 99
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "An attacker can read any other user's asset allocations by changing the userId in the URL, because it is taken from req.params and used without any ownership check against the session.",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "app/routes/allocations.js",
+        "line": 18
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "A user who can reach this handler can change any user's benefit start date by supplying their userId in the request body, as the handler performs no admin or ownership check (route-level middleware is",
+        "severity": "high",
+        "cwe": "CWE-639",
+        "path": "app/routes/benefits.js",
+        "line": 35
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to the source can use the hardcoded encryption key to decrypt data protected with it, or forge ciphertexts, in any deployment using this config.",
+        "severity": "high",
+        "cwe": "CWE-321",
+        "path": "config/env/all.js",
+        "line": 9
+      },
+      {
+        "category": "sast",
+        "ruleId": "ai-review",
+        "title": "Anyone with access to the source can read the hardcoded cookie secret (redacted in this view) and use it to sign cookies that the application will accept as authentic.",
+        "severity": "medium",
+        "cwe": "CWE-798",
+        "path": "config/env/all.js",
+        "line": 8
+      }
+    ]
+  }
+}

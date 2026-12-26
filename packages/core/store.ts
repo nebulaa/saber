@@ -53,6 +53,11 @@ export function openStore() {
         plan: JSON.parse(String(row.plan)), tools: JSON.parse(String(row.tools)),
       };
     },
+    /** Adds findings made after the scan, such as AI review, without touching scanner results. */
+    addFindings(runId: number, findings: Finding[]): number {
+      const insert = db.prepare("INSERT OR IGNORE INTO findings VALUES (?, ?, ?)");
+      return findings.reduce((n, f) => n + Number(insert.run(runId, f.fingerprint, JSON.stringify(f)).changes), 0);
+    },
     findings(runId: number): Finding[] {
       return db.prepare("SELECT data FROM findings WHERE run_id = ? ORDER BY rowid").all(runId).map((r) => JSON.parse(String(r.data)));
     },

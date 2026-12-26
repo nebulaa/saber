@@ -1,0 +1,132 @@
+{
+  "dvna": {
+    "known": 14,
+    "found": 2,
+    "recall": 0.1428571428571429,
+    "reported": 3,
+    "missed": [
+      {
+        "path": "core/appHandler.js",
+        "line": 11,
+        "name": "sql injection"
+      },
+      {
+        "path": "core/appHandler.js",
+        "line": 147,
+        "name": "edit another user (IDOR)"
+      },
+      {
+        "path": "core/appHandler.js",
+        "line": 188,
+        "name": "open redirect"
+      },
+      {
+        "path": "core/appHandler.js",
+        "line": 209,
+        "name": "user records exposed by API"
+      },
+      {
+        "path": "core/appHandler.js",
+        "line": 218,
+        "name": "insecure deserialization"
+      },
+      {
+        "path": "core/appHandler.js",
+        "line": 235,
+        "name": "XXE"
+      },
+      {
+        "path": "core/authHandler.js",
+        "line": 49,
+        "name": "guessable reset token"
+      },
+      {
+        "path": "core/authHandler.js",
+        "line": 78,
+        "name": "guessable reset token on submit"
+      },
+      {
+        "path": "routes/app.js",
+        "line": 42,
+        "name": "admin API without role check"
+      },
+      {
+        "path": "server.js",
+        "line": 24,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 20,
+        "name": "reflected XSS"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 50,
+        "name": "stored XSS"
+      }
+    ],
+    "seconds": 40,
+    "problems": []
+  },
+  "nodegoat": {
+    "known": 13,
+    "found": 3,
+    "recall": 0.23076923076923073,
+    "reported": 10,
+    "missed": [
+      {
+        "path": "app/data/allocations-dao.js",
+        "line": 78,
+        "name": "NoSQL $where injection"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 72,
+        "name": "open redirect"
+      },
+      {
+        "path": "app/routes/research.js",
+        "line": 16,
+        "name": "SSRF"
+      },
+      {
+        "path": "app/routes/profile.js",
+        "line": 59,
+        "name": "ReDoS"
+      },
+      {
+        "path": "app/routes/session.js",
+        "line": 64,
+        "name": "log injection"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 55,
+        "name": "benefits without admin check"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 63,
+        "name": "allocations IDOR"
+      },
+      {
+        "path": "server.js",
+        "line": 137,
+        "name": "template autoescape off"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 8,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 9,
+        "name": "hardcoded crypto key"
+      }
+    ],
+    "seconds": 41,
+    "problems": []
+  }
+}

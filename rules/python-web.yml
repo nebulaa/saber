@@ -1,0 +1,347 @@
+# Data-flow rules for Flask and Django request data.
+rules:
+  - id: saber-py-sqli
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches a SQL statement. Use query parameters.
+    metadata: { cwe: "CWE-89" }
+    options: { taint_intrafile: true }
+    pattern-propagators: &prop
+      - { pattern: $L.append($X), from: $X, to: $L }
+      - { pattern: "$L.insert($I, $X)", from: $X, to: $L }
+      - { pattern: $L.add($X), from: $X, to: $L }
+      - { pattern: $L.extend($X), from: $X, to: $L }
+      - { pattern: "$C.set($S, $K, $X)", from: $X, to: $C }
+    pattern-sources: &src
+      - pattern-either:
+          - pattern: flask.request.$ATTR
+          - pattern: request.$ATTR.get(...)
+          - pattern: request.$ATTR.getlist(...)
+          - pattern: request.$ATTR[...]
+          - pattern: request.args
+          - pattern: request.form
+          - pattern: request.cookies
+          - pattern: request.headers
+          - pattern: request.values
+          - pattern: request.json
+          - pattern: request.data
+          - pattern: request.query_string
+          - pattern: request.path
+          - pattern: request.files
+          - pattern: request.get_json(...)
+          - pattern: request.GET
+          - pattern: request.POST
+          - pattern: request.COOKIES
+          - pattern: request.body
+          - pattern: request.META
+    pattern-sanitizers: &san
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: float(...)
+          - pattern: bool(...)
+          - pattern: uuid.UUID(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CUR.execute($Q, ...)
+              - pattern: $CUR.executemany($Q, ...)
+              - pattern: $CUR.executescript($Q)
+              - pattern: $M.objects.raw($Q, ...)
+              - pattern: sqlalchemy.text($Q)
+          - focus-metavariable: $Q
+
+  - id: saber-py-cmdi
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches a shell command.
+    metadata: { cwe: "CWE-78" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: shlex.quote(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: os.system($C)
+              - pattern: os.popen($C, ...)
+              - pattern: subprocess.$F($C, ..., shell=True, ...)
+              - pattern: os.execl($C, ...)
+              - pattern: os.execv($C, ...)
+              - pattern: os.spawnv($M, $C, ...)
+          - focus-metavariable: $C
+      - patterns:
+          - pattern: subprocess.$F($ARGS, ...)
+          - focus-metavariable: $ARGS
+
+  - id: saber-py-code-injection
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data is evaluated as code.
+    metadata: { cwe: "CWE-94" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: eval($C, ...)
+              - pattern: exec($C, ...)
+              - pattern: compile($C, ...)
+              - pattern: flask.render_template_string($C, ...)
+          - focus-metavariable: $C
+
+  - id: saber-py-path-traversal
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches a file path.
+    metadata: { cwe: "CWE-22" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: werkzeug.utils.secure_filename(...)
+          - pattern: secure_filename(...)
+          - pattern: os.path.basename(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($P, ...)
+              - pattern: io.open($P, ...)
+              - pattern: codecs.open($P, ...)
+              - pattern: pathlib.Path($P)
+              - pattern: $P.read_text(...)
+              - pattern: $P.read_bytes()
+              - pattern: $P.write_text(...)
+              - pattern: $P.open(...)
+              - pattern: os.remove($P)
+              - pattern: os.unlink($P)
+              - pattern: os.listdir($P)
+              - pattern: flask.send_file($P, ...)
+              - pattern: shutil.$F($P, ...)
+          - focus-metavariable: $P
+      - patterns:
+          - pattern: $BASE / $P
+          - pattern-inside: |
+              import pathlib
+              ...
+          - focus-metavariable: $P
+
+  - id: saber-py-xpath
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches an XPath expression.
+    metadata: { cwe: "CWE-643" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $X.xpath($Q, ...)
+              - pattern: lxml.etree.XPath($Q, ...)
+              - pattern: elementpath.select($ROOT, $Q, ...)
+              - pattern: $X.findall($Q, ...)
+          - focus-metavariable: $Q
+
+  - id: saber-py-ldap
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data reaches an LDAP filter.
+    metadata: { cwe: "CWE-90" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: ldap3.utils.conv.escape_filter_chars(...)
+          - pattern: ldap.filter.escape_filter_chars(...)
+          - pattern: escape_filter_chars(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CONN.search($BASE, $F, ...)
+              - pattern: $CONN.search_s($BASE, $SCOPE, $F, ...)
+          - focus-metavariable: $F
+
+  - id: saber-py-open-redirect
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: Request data decides where the user is redirected.
+    metadata: { cwe: "CWE-601" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: flask.redirect($U, ...)
+              - pattern: redirect($U, ...)
+              - pattern: django.shortcuts.redirect($U, ...)
+              - pattern: HttpResponseRedirect($U)
+          - focus-metavariable: $U
+
+  - id: saber-py-trust-boundary
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: Request data is stored in the server session without validation.
+    metadata: { cwe: "CWE-501" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: flask.session[$K] = $V
+              - pattern: request.session[$K] = $V
+          - focus-metavariable: [$K, $V]
+
+  - id: saber-py-xss
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: Request data is placed in an HTML response without escaping.
+    metadata: { cwe: "CWE-79" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: int(...)
+          - pattern: float(...)
+          - pattern: html.escape(...)
+          - pattern: markupsafe.escape(...)
+          - pattern: flask.escape(...)
+          - pattern: django.utils.html.escape(...)
+          - pattern: $X.escape_for_html(...)
+          - pattern: escape_for_html(...)
+          - pattern: escape(...)
+          - pattern: flask.render_template(...)
+          - pattern: flask.jsonify(...)
+          # Output of a query or command is not the request value echoed back.
+          - pattern: $C.execute(...)
+          - pattern: subprocess.$F(...)
+          - pattern: yaml.load(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: |
+                  @$APP.route(...)
+                  def $F(...):
+                    ...
+                    return $R
+              - pattern: flask.make_response($R, ...)
+              - pattern: django.http.HttpResponse($R, ...)
+              - pattern: markupsafe.Markup($R)
+          - focus-metavariable: $R
+
+  - id: saber-py-deserialization
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request data is deserialized by a loader that can run code.
+    metadata: { cwe: "CWE-502" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: pickle.loads($D, ...)
+              - pattern: pickle.load($D, ...)
+              - pattern: yaml.load($D, Loader=yaml.Loader)
+              - pattern: yaml.load($D, Loader=yaml.UnsafeLoader)
+              - pattern: yaml.unsafe_load($D)
+              - pattern: jsonpickle.decode($D, ...)
+          - focus-metavariable: $D
+
+  - id: saber-py-xxe
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: Request XML is parsed with external entities enabled.
+    metadata: { cwe: "CWE-611" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sinks:
+      - patterns:
+          - pattern: xml.sax.parseString($D, ...)
+          - pattern-inside: |
+              $P = xml.sax.make_parser()
+              ...
+              $P.setFeature(xml.sax.handler.feature_external_ges, True)
+              ...
+          - focus-metavariable: $D
+      - patterns:
+          - pattern-either:
+              - pattern: xml.dom.minidom.parseString($D, $PARSER)
+              - pattern: xml.dom.pulldom.parseString($D, $PARSER)
+          - focus-metavariable: $D
+      - patterns:
+          - pattern: lxml.etree.fromstring($D, $PARSER)
+          - pattern-inside: |
+              $PARSER = lxml.etree.XMLParser(..., resolve_entities=True, ...)
+              ...
+          - focus-metavariable: $D
+
+  - id: saber-py-ssrf
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: Request data decides which URL the server fetches.
+    metadata: { cwe: "CWE-918" }
+    options: { taint_intrafile: true }
+    pattern-propagators: *prop
+    pattern-sources: *src
+    pattern-sanitizers: *san
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.$M($U, ...)
+              - pattern: urllib.request.urlopen($U, ...)
+              - pattern: httpx.$M($U, ...)
+          - focus-metavariable: $U
+
+  - id: saber-py-insecure-cookie
+    languages: [python]
+    severity: WARNING
+    message: Cookie is set without the Secure flag.
+    metadata: { cwe: "CWE-614" }
+    pattern: $R.set_cookie(..., secure=False, ...)
+
+  - id: saber-py-weak-random
+    languages: [python]
+    severity: WARNING
+    message: Predictable random numbers. Use the secrets module for anything security related.
+    metadata: { cwe: "CWE-330" }
+    pattern-either:
+      - pattern: random.random()
+      - pattern: random.randint(...)
+      - pattern: random.randrange(...)
+      - pattern: random.choice(...)
+      - pattern: random.choices(...)
+      - pattern: random.sample(...)
+      - pattern: random.uniform(...)
+      - pattern: random.getrandbits(...)
+      - pattern: random.randbytes(...)
+      - pattern: random.normalvariate(...)
+      - pattern: random.gauss(...)
+      - pattern: random.triangular(...)
+      - pattern: random.betavariate(...)

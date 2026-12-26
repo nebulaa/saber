@@ -1,0 +1,82 @@
+{
+  "dvna": {
+    "known": 14,
+    "found": 9,
+    "recall": 0.6428571428571428,
+    "reported": 13,
+    "missed": [
+      {
+        "path": "core/appHandler.js",
+        "line": 209,
+        "name": "user records exposed by API"
+      },
+      {
+        "path": "routes/app.js",
+        "line": 42,
+        "name": "admin API without role check"
+      },
+      {
+        "path": "server.js",
+        "line": 24,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 20,
+        "name": "reflected XSS"
+      },
+      {
+        "path": "views/app/products.ejs",
+        "line": 50,
+        "name": "stored XSS"
+      }
+    ],
+    "seconds": 37,
+    "problems": []
+  },
+  "nodegoat": {
+    "known": 13,
+    "found": 6,
+    "recall": 0.46153846153846156,
+    "reported": 16,
+    "missed": [
+      {
+        "path": "app/routes/profile.js",
+        "line": 59,
+        "name": "ReDoS"
+      },
+      {
+        "path": "app/routes/session.js",
+        "line": 64,
+        "name": "log injection"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 55,
+        "name": "benefits without admin check"
+      },
+      {
+        "path": "app/routes/index.js",
+        "line": 63,
+        "name": "allocations IDOR"
+      },
+      {
+        "path": "server.js",
+        "line": 137,
+        "name": "template autoescape off"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 8,
+        "name": "hardcoded session secret"
+      },
+      {
+        "path": "config/env/all.js",
+        "line": 9,
+        "name": "hardcoded crypto key"
+      }
+    ],
+    "seconds": 41,
+    "problems": []
+  }
+}
