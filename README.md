@@ -47,7 +47,7 @@ Read the **Coverage** section of every scan. A tool shown as failed, partial or 
 | Model files, agent skills, MCP config | (part of a source scan) | ModelAudit, SkillSpector | tested on samples |
 | Container image | `saber scan image:alpine:3.20` | Grype, Syft, Kingfisher | tested on small images |
 | Web app and API | `saber scan https://… --scope scope.json` | Noir, ZAP, Nuclei, Schemathesis | tested on a sample app only |
-| LLM endpoint | `saber scan llm:https://…/v1 --scope scope.json` | garak (small probe set) | tested against a mock only |
+| LLM endpoint | `saber scan llm:https://…/v1 --scope scope.json` | garak (small probe set) | **experimental**: tested against a mock only |
 | Kubernetes | `saber scan k8s:<context>` | Kubescape | **experimental**: tested on a throwaway local cluster |
 | Cloud account | `saber scan cloud:aws` | Prowler | **experimental**: never run with real credentials |
 

@@ -47,9 +47,12 @@ If these rates held across all cases, the medium-and-above Java score would be r
 - The answer keys for DVNA and NodeGoat were written by the tool's author (an AI agent) from those projects' documentation and code.
 - Line recall counts a finding within two lines of a known flaw, whatever it calls it.
 - Benchmark categories favour injection and crypto flaws. Nothing here measures dependency, secret, IaC or CI accuracy.
-- Recall on apps says nothing about noise: Juice Shop produced 168 code findings, many in test and script folders.
+- Recall on apps says nothing about noise: Juice Shop produced 170 code findings, many in test and script folders.
+- Nothing here measures web, image, model-file, AI, Kubernetes or cloud accuracy. Those were checked on a few samples only.
 
 ## Self-score
+
+A judgement by the tool's author, not a measurement.
 
 | Area | Score /10 | Why |
 |---|---|---|
@@ -58,14 +61,15 @@ If these rates held across all cases, the medium-and-above Java score would be r
 | JavaScript and TypeScript | 5 | 9 of 14 unseen with scanners; new, hand-written rules |
 | Logic and access-control flaws | 6 | AI review only; not measured on private code |
 | Triage | 8 | No real finding dismissed, small sample |
-| Noise and prioritisation | 4 | Dependency findings have no reachability; test folders not ranked down |
-| Breadth against the original request | 2 | Source code only |
+| Noise and prioritisation | 5 | Grouping and test-code ranking; no dependency reachability |
+| Breadth | 6 | Every target type exists; three are experimental |
+| Proven on real projects | 2 | Public benchmarks and samples only |
 
-**Overall: 6/10 as a source-code scanner, 3/10 against the full all-in-one goal.**
+**Overall: ready for an early open-source release labelled 0.1. Not ready to be relied on as anyone's only security check.**
 
 ## Next improvements
 
-1. Rank down findings in test, script and vendored code.
+1. Try it on real projects and record false positives and misses.
 2. Cross-file taint (Opengrep `--enable-interfile`).
 3. Reachability for dependency findings.
-4. Benchmarks for secrets, IaC and CI, and a private corpus the model cannot have seen.
+4. Benchmarks for secrets, IaC, CI and web, and a private corpus the model cannot have seen.
