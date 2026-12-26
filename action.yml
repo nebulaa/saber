@@ -26,6 +26,12 @@ inputs:
       core, image (modelaudit) and ai (skillspector).
     required: false
     default: core image ai
+  upload-sarif:
+    description: >
+      Send results to GitHub code scanning: auto, true or false. auto uploads only for public
+      repositories, because a private one without code scanning fails the upload and the job.
+    required: false
+    default: auto
   target:
     description: Directory to scan as the head. Already checked out. Empty means the workspace. Not a baseline path.
     required: false
@@ -69,6 +75,8 @@ runs:
         EVENT_NAME: ${{ github.event_name }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         THIS_REPO: ${{ github.repository }}
+        UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        REPO_PRIVATE: ${{ github.event.repository.private }}
       run: bash "$GITHUB_ACTION_PATH/ci/should-upload-sarif.sh"
 
     - name: Upload SARIF

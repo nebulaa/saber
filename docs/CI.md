@@ -67,6 +67,10 @@ Runs and decisions in the local database are keyed by the absolute target path (
 
 A virtualenv, a file skipped as too large, or a tool that failed, timed out or was skipped makes exit 4. `skip-venv: true` is the only one of those the action can turn off, and only by saying so.
 
+## Cost
+
+Standard GitHub-hosted runners are [free for public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions). In private repositories, runner time and the report and SBOM artifacts count against the plan's allowance. A pull request scans twice and downloads the scanners each run.
+
 ## Fork pull requests
 
 Use `pull_request`, not `pull_request_target`. A pull request from a fork gets no secrets, and the token is read-only, so `security-events: write` is not actually granted. The action skips the SARIF upload in that case and says so. The check still fails on new findings. The HTML report and SBOM are still uploaded as the `saber-results` artifact, using the Actions runtime token rather than a `security-events` permission. Anyone who can read the workflow run can download them.
@@ -111,7 +115,7 @@ Nothing in this list is a secret you configure. The automatic token stays on the
 
 `--offline` skips OSV-Scanner and the KEV and EPSS downloads. A tool that needed the network is then skipped, which is exit 4. The gate is meant to run online.
 
-Code scanning has to be enabled on the repository or the SARIF upload fails, and that step fails the job even when the scan was clean. The scan step's result is the gate; a failed upload is a separate error.
+The `upload-sarif` input decides whether SARIF is sent. The default, `auto`, uploads only from public repositories. For a private repository with code scanning enabled, set it to `true`; without code scanning the upload fails, and that step fails the job even when the scan was clean. Uploading needs `security-events: write`; drop that permission if you never upload. The scan step's result is the gate; a failed upload is a separate error.
 
 ## Pins
 

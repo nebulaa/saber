@@ -4,7 +4,17 @@
 set -euo pipefail
 
 upload=false
-if [[ -f "${SARIF:-}" ]]; then
+case "${UPLOAD_SARIF:-auto}" in
+  auto|true|false) ;;
+  *) echo "error: upload-sarif must be auto, true or false" >&2; exit 1 ;;
+esac
+
+if [[ "${UPLOAD_SARIF:-auto}" == "false" ]]; then
+  echo "upload-sarif is false; not uploading to code scanning" >&2
+# Unknown visibility counts as private.
+elif [[ "${UPLOAD_SARIF:-auto}" == "auto" && "${REPO_PRIVATE:-}" != "false" ]]; then
+  echo "private repository: not uploading to code scanning. If it is enabled here, set upload-sarif: true. The check still fails on findings." >&2
+elif [[ -f "${SARIF:-}" ]]; then
   if [[ "${EVENT_NAME:-}" != "pull_request" || "${HEAD_REPO:-}" == "${THIS_REPO:-}" ]]; then
     upload=true
   else
