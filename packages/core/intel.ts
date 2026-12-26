@@ -14,6 +14,10 @@ export const SOURCES = {
 };
 const MAX_AGE_MS = 24 * 3600_000;
 const MAX_BYTES = 200 * 1024 * 1024;
+/** The real lists only grow. Far fewer entries means a truncated or substituted file. */
+const MIN_KEV = 1000;
+const MIN_EPSS = 100_000;
+const MAX_STALE_DAYS = 7;
 
 export interface Intel {
   kev: Set<string>;
@@ -37,11 +41,13 @@ export function parseIntel(kevJson: string, epssCsv: string): Intel {
   return { kev, epss, info: { kevVersion: String(doc.catalogVersion), epssModel, epssDate } };
 }
 
-async function refresh(url: string, path: string): Promise<void> {
+/** A download replaces the cached copy only once it has been checked. */
+async function refresh(url: string, path: string, check: (body: Buffer) => void): Promise<void> {
   const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const body = Buffer.from(await res.arrayBuffer());
   if (body.length > MAX_BYTES) throw new Error(`${url}: response too large`);
+  check(body);
   writeFileSync(`${path}.part`, body);
   renameSync(`${path}.part`, path);
 }
@@ -54,21 +60,40 @@ const age = (path: string) => {
   }
 };
 
-/** `problem` is set whenever the ranking may be missing something, and belongs in the coverage report. */
-export async function loadIntel(offline: boolean): Promise<{ intel?: Intel; problem?: string }> {
+const unzip = (b: Buffer) => gunzipSync(b, { maxOutputLength: MAX_BYTES }).toString();
+
+const CHECKS = {
+  kev(body: Buffer) {
+    if (!(JSON.parse(body.toString()).vulnerabilities?.length >= MIN_KEV)) throw new Error("the known-exploited list is truncated");
+  },
+  epss(body: Buffer) {
+    if (unzip(body).split("\n").length < MIN_EPSS) throw new Error("the EPSS file is truncated");
+  },
+};
+
+/**
+ * `usable` is false when the data cannot be relied on to say what is exploited.
+ * `problem` is set whenever the ranking may be missing
+ * something, and belongs in the coverage report.
+ */
+export async function loadIntel(offline: boolean): Promise<{ intel?: Intel; problem?: string; usable: boolean }> {
   const dir = join(home(), "intel");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const paths = { kev: join(dir, "kev.json"), epss: join(dir, "epss.csv.gz") };
   let failed = "";
   if (!offline)
     for (const key of ["kev", "epss"] as const)
-      if (age(paths[key]) > MAX_AGE_MS) await refresh(SOURCES[key], paths[key]).catch((e: Error) => (failed = e.message));
+      if (age(paths[key]) > MAX_AGE_MS) await refresh(SOURCES[key], paths[key], CHECKS[key]).catch((e: Error) => (failed = e.message));
   try {
-    const intel = parseIntel(readFileSync(paths.kev, "utf8"), gunzipSync(readFileSync(paths.epss), { maxOutputLength: MAX_BYTES }).toString());
+    const kev = readFileSync(paths.kev);
+    const epss = readFileSync(paths.epss);
+    CHECKS.kev(kev);
+    CHECKS.epss(epss);
+    const intel = parseIntel(kev.toString(), unzip(epss));
     const days = Math.floor(Math.max(age(paths.kev), age(paths.epss)) / (24 * 3600_000));
-    return { intel, problem: days >= 2 || failed ? `known-exploited and EPSS data is ${days} day(s) old${failed ? ` (update failed: ${failed})` : ""}` : undefined };
+    return { intel, usable: days < MAX_STALE_DAYS, problem: days >= 2 || failed ? `known-exploited and EPSS data is ${days} day(s) old${failed ? ` (update failed: ${failed})` : ""}` : undefined };
   } catch {
-    return { problem: `no known-exploited or EPSS data${offline ? " (--offline, none cached)" : failed ? ` (${failed})` : ""}: findings are not ranked by exploitation` };
+    return { usable: false, problem: `no known-exploited or EPSS data${offline ? " (--offline, none cached)" : failed ? ` (${failed})` : ""}: findings are not ranked by exploitation` };
   }
 }
 

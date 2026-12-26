@@ -309,7 +309,7 @@ async function main(): Promise<number> {
       const limit = Number(opt.limit);
       if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
       return fix(TOOLS, run, findings, {
-        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, log: (s) => log(one(s)), out,
+        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, licensePolicy: opt["license-policy"], log: (s) => log(one(s)), out,
         backend: opt["no-llm"] ? undefined : opencodeBackend(opt.model),
       });
     }

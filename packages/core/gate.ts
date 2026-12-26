@@ -67,5 +67,7 @@ export function gate(
     if (options.baseline?.has(f.fingerprint) && !f.kev && !f.ruleId.startsWith("MAL-")) return void baselined++;
     return true;
   });
-  return { open, baselined, decided, failing: open.filter((f) => f.category !== "suppression" && rank(f.severity) <= rank(options.failOn)) };
+  // Known-exploited and malicious packages fail whatever the threshold; only a person's decision excuses them.
+  const failing = open.filter((f) => f.category !== "suppression" && (f.kev || f.ruleId.startsWith("MAL-") || rank(f.severity) <= rank(options.failOn)));
+  return { open, baselined, decided, failing };
 }

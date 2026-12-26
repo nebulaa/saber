@@ -3,9 +3,13 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
+import { merge } from "../packages/core/findings.ts";
+import { rankByContext } from "../packages/core/noise.ts";
+import { parseLicenses } from "../packages/tools/license.ts";
 import { gate, isActive, loadBaselineFile, parseExpiry, type Decision } from "../packages/core/gate.ts";
 import { groupDependencies } from "../packages/core/group.ts";
-import { enrich, parseIntel } from "../packages/core/intel.ts";
+import { enrich, loadIntel, parseIntel } from "../packages/core/intel.ts";
 import { openStore } from "../packages/core/store.ts";
 import type { Finding } from "../packages/core/types.ts";
 
@@ -74,4 +78,43 @@ test("decisions are appended and the latest one applies", () => {
   store.saveDecision("t", "a", decision({ kind: "revoked" }));
   assert.equal(store.decisions("t").get("a")?.kind, "revoked");
   assert.equal(store.decisions("other").size, 0);
+});
+
+test("a new, worse finding cannot take over an excused fingerprint", () => {
+  const at = (line: number, severity: Finding["severity"], ruleId = "r", cwe = "CWE-89") =>
+    ({ category: "sast" as const, ruleId, title: "t", severity, cwe, path: "a.py", line });
+  const scan = (...findings: ReturnType<typeof at>[]) => merge([{ tool: "t", domain: "code", findings }], () => "run(q)");
+  const [old] = scan(at(10, "medium"));
+  const head = scan(at(10, "medium"), at(40, "high"));
+  const g = gate(head, { failOn: "high", baseline: new Set([old.fingerprint]) });
+  assert.deepEqual(g.failing.map((f) => f.line), [40]);
+  // Same weakness class and severity, different rule.
+  const [other] = scan(at(40, "medium", "another"));
+  assert.notEqual(other.fingerprint, old.fingerprint);
+});
+
+test("known-exploited is never ranked down and fails below the threshold", () => {
+  const f = finding({ category: "dependency", kev: true, severity: "medium", path: "docs/package-lock.json" });
+  assert.equal(rankByContext(f).severity, "medium");
+  assert.equal(gate([f], { failOn: "critical", baseline: new Set(["a"]) }).failing.length, 1);
+  assert.equal(gate([f], { failOn: "high", decisions: new Map([["a", decision()]]), now }).failing.length, 0);
+});
+
+test("missing or truncated exploit data is not usable", async () => {
+  process.env.SABER_HOME = mkdtempSync(join(tmpdir(), "saber-intel-"));
+  assert.equal((await loadIntel(true)).usable, false);
+  mkdirSync(join(process.env.SABER_HOME, "intel"), { recursive: true });
+  writeFileSync(join(process.env.SABER_HOME, "intel/kev.json"), JSON.stringify({ vulnerabilities: [{ cveID: "CVE-1" }] }));
+  writeFileSync(join(process.env.SABER_HOME, "intel/epss.csv.gz"), gzipSync("#model_version:v,score_date:d\nCVE-2026-1,0.1,0.1\n"));
+  assert.equal((await loadIntel(true)).usable, false);
+});
+
+test("an unrecognised licence term does not hide a denied one", () => {
+  const sbom = (entry: object) => JSON.stringify({ bomFormat: "CycloneDX", components: [{ type: "library", name: "p", version: "1", purl: "pkg:npm/p@1", licenses: [entry] }] });
+  for (const entry of [
+    { expression: "AGPL-3.0-only OR NotARealLicense" },
+    { expression: "GPL-3.0-only WITH Not-A-Real-Exception" },
+    { license: { id: "AGPL-3.0-only OR NotARealLicense" } },
+  ])
+    assert.equal(parseLicenses(sbom(entry)).findings.length, 1, JSON.stringify(entry));
 });

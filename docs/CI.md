@@ -61,7 +61,7 @@ Exit codes are Saber's: `0` clean, `1` error, `2` findings at or above `fail-on`
 
 A base scan that exits 1 or 4 does not write a baseline and does not scan the head. An empty or partial baseline would change which head findings fail, without saying the comparison was missing. The same refusal happens if `saber baseline` reports incomplete coverage, or if the file is empty after a base scan that found something.
 
-The baseline path is outside the head tree. `loadBaselineFile` rejects a file that resolves inside the scanned directory, which is why the action never reads one from the checkout and has no input for a baseline path. Fingerprints are a hash of the relative path, the rule and the line text, so the same line in the two directories is the same finding.
+The baseline path is outside the head tree. `loadBaselineFile` rejects a file that resolves inside the scanned directory, which is why the action never reads one from the checkout and has no input for a baseline path. Fingerprints are a hash of the relative path, rule, severity and line text, so the same line in the two directories is the same finding. A second identical line with the same rule counts as one new finding.
 
 Runs and decisions in the local database are keyed by the absolute target path (`/home/runner/work/…` on a hosted runner). The action scans with a new database under `$RUNNER_TEMP` and passes the file baseline, so a previous job's acceptance or stored baseline cannot hide a finding. Known-exploited and malicious packages (`MAL-`) still fail when they are in the baseline.
 

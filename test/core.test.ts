@@ -94,8 +94,11 @@ test("two tools on the same weakness become one finding with a stable fingerprin
   assert.equal(one.length, 1);
   assert.deepEqual(one[0].tools, ["x", "y"]);
   assert.equal(one[0].severity, "high");
-  const moved = merge([{ tool: "x", domain: "code", findings: [{ ...f, line: 40 }] }], () => "query(x)");
+  const moved = merge([{ tool: "x", domain: "code", findings: [{ ...f, severity: "high", line: 40 }] }], () => "query(x)");
   assert.equal(moved[0].fingerprint, one[0].fingerprint);
+  // Losing the higher-ranking tool makes it look new, which errs towards failing the gate.
+  const weaker = merge([{ tool: "x", domain: "code", findings: [f] }], () => "query(x)");
+  assert.notEqual(weaker[0].fingerprint, one[0].fingerprint);
 });
 
 test("a live target is not touched without an in-scope authorization", () => {

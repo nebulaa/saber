@@ -13,6 +13,6 @@ export function rankByContext(f: Finding): Finding {
   if (f.category === "secret" || f.category === "suppression" || f.category === "dast" || f.category === "cloud") return f;
   const context = f.context ?? CONTEXTS.find(([, re]) => re.test(f.path))?.[0];
   // Known-malicious packages run on a developer machine too.
-  if (!context || f.ruleId.startsWith("MAL-")) return f;
+  if (!context || f.kev || f.ruleId.startsWith("MAL-")) return f;
   return { ...f, context, severity: f.severity === "info" ? "info" : "low" };
 }

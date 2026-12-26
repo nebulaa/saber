@@ -83,6 +83,7 @@ export interface FixOptions {
   pr: boolean;
   limit: number;
   offline: boolean;
+  licensePolicy?: string;
   backend?: LlmBackend;
   log: (s: string) => void;
   out: (s: string) => void;
@@ -181,7 +182,7 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
     // not repeated by a rescan, so it can neither confirm nor deny its own findings.
     const scanned = (f: Finding) => !f.tools.every((t) => t === "ai-review");
     const verify = async () => {
-      const again = await scan(tools, root, { offline: o.offline, save: false });
+      const again = await scan(tools, root, { offline: o.offline, licensePolicy: o.licensePolicy, save: false });
       const r = compareScans(findings.filter(scanned), again.findings, work.filter(scanned));
       return { introduced: r.introduced, fixed: r.fixed.filter((f) => confirmable(f, run.tools, again.tools)) };
     };

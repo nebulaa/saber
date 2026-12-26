@@ -134,7 +134,7 @@ test("a missing licence is a coverage gap, and MIT OR GPL-3.0 is allowed", () =>
   assert.doesNotMatch(problems.join("\n"), /left-pad|or-expr/);
 });
 
-test("one finding per package and licence, and an unknown alternative is not a violation", () => {
+test("one finding per package and licence, and an unknown alternative hides nothing", () => {
   const raw = JSON.stringify({
     bomFormat: "CycloneDX",
     specVersion: "1.7",
@@ -147,7 +147,7 @@ test("one finding per package and licence, and an unknown alternative is not a v
     ],
   });
   const { findings, problems, ids } = byRule(raw);
-  assert.deepEqual(ids, ["both-bad:GPL-3.0-only", "twice:GPL-3.0-only"]);
+  assert.deepEqual(ids, ["both-bad:GPL-3.0-only", "maybe:GPL-3.0-only", "twice:GPL-3.0-only"]);
   assert.match(problems.join("\n"), /unrecognised licence for 2 package\(s\):/);
   assert.match(problems.join("\n"), /maybe@1 \(LicenseRef-Custom\)/);
   assert.match(problems.join("\n"), /both-bad@1 \(LicenseRef-Custom\)/);

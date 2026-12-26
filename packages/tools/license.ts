@@ -190,9 +190,8 @@ function classify(id: string, policy: LicensePolicy): ExprResult {
 function evalOr(parts: ExprResult[]): ExprResult {
   if (parts.some((p) => p.ok)) return { ok: true, denied: [], unknown: [] };
   const unknown = uniq(parts.flatMap((p) => p.unknown));
-  // An unclassified alternative might be permissive, so a denied sibling is not yet a violation.
-  if (unknown.length) return { ok: false, denied: [], unknown };
-  return { ok: false, denied: uniq(parts.flatMap((p) => p.denied)), unknown: [] };
+  // An unclassified alternative is not an allowed one: anyone can write one into a lockfile.
+  return { ok: false, denied: uniq(parts.flatMap((p) => p.denied)), unknown };
 }
 
 function evalAnd(parts: ExprResult[]): ExprResult {
@@ -206,7 +205,12 @@ function evalAnd(parts: ExprResult[]): ExprResult {
 
 function evalNode(node: Node, policy: LicensePolicy): ExprResult {
   if (node.op === "id") return classify(node.id, policy);
-  if (node.op === "with") return classify(`${node.id} WITH ${node.exception}`, policy);
+  if (node.op === "with") {
+    const pair = classify(`${node.id} WITH ${node.exception}`, policy);
+    // An exception nobody recognises does not lift the base licence.
+    const base = classify(node.id, policy);
+    return !pair.ok && !pair.denied.length && base.denied.length ? { ...pair, denied: base.denied } : pair;
+  }
   const parts = node.args.map((n) => evalNode(n, policy));
   return node.op === "or" ? evalOr(parts) : evalAnd(parts);
 }
@@ -287,7 +291,8 @@ function entryNode(entry: unknown): Node | "none" | undefined {
   const id = typeof e.license?.id === "string" ? e.license.id : typeof e.license?.name === "string" ? e.license.name : "";
   if (!id.trim()) return;
   if (/^(NOASSERTION|NONE)$/i.test(id.trim())) return "none";
-  return { op: "id", id };
+  // Some tools put a whole expression where a single id belongs.
+  return (/\s(OR|AND|WITH)\s/i.test(id) && parseExpression(id)) || { op: "id", id };
 }
 
 function componentPath(comp: { properties?: { name?: string; value?: string }[] }): string {

@@ -94,14 +94,18 @@ export async function scan(
         if (!cache.has(path)) cache.set(path, readFileSync(join(target.dir, path), "utf8").split("\n"));
         return cache.get(path)![line - 1] ?? "";
       },
-    ).map(rankByContext);
-    const { intel, problem } = await loadIntel(options.offline ?? false);
+    );
+    const { intel, problem, usable } = await loadIntel(options.offline ?? false);
     // Only advisories carry a CVE, so a run without any has nothing to rank.
     if (problem && findings.some((f) => f.category === "dependency")) plan.uncovered.push(problem);
     if (intel) plan.intel = intel.info;
-    const ranked = findings.map((f) => (intel ? enrich(f, intel) : f))
+    // Exploitation is looked up first: context ranking must not push a known-exploited flaw down.
+    const ranked = findings.map((f) => rankByContext(intel ? enrich(f, intel) : f))
       .sort((a, b) => Number(!!b.kev) - Number(!!a.kev) || rank(a.severity) - rank(b.severity) || (b.epss ?? 0) - (a.epss ?? 0));
     const runs = results.map((r) => r.run);
+    // Without this data a known-exploited package could sit unnoticed in a baseline.
+    if (!usable && findings.some((f) => f.category === "dependency"))
+      runs.push({ tool: "exploit-data", domain: "supply-chain", status: "failed", detail: problem, findings: 0, ms: 0 });
     const runId = options.save === false ? 0 : openStore().saveRun(targetKey(target), startedAt, plan, runs, ranked,
       results.flatMap((r) => (r.sbom ? [{ tool: r.run.tool, data: r.sbom }] : [])));
     return { runId, target: targetKey(target), tools: runs, findings: ranked, oversized, virtualenvs };

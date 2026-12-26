@@ -116,7 +116,7 @@ Exit codes: `0` clean, `1` error, `2` findings at or above `--fail-on`, `4` inco
 
 [`action.yml`](action.yml) scans the base and head of a pull request and fails only on new findings. The baseline comes from the base commit, so the change under test cannot supply it. Setup is in [`docs/CI.md`](docs/CI.md).
 
-Locally, `saber baseline` then `saber scan ./app --new-only` does the same. Known-exploited and known-malicious packages fail even when they are in the baseline.
+Locally, `saber baseline` then `saber scan ./app --new-only` does the same. Known-exploited and known-malicious packages fail even when they are in the baseline or below `--fail-on`; only `saber accept` excuses them. If the known-exploited list cannot be loaded or is over a week old, a scan with dependency findings reports incomplete coverage.
 
 ## Evidence for audits and customers
 
