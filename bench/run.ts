@@ -53,7 +53,7 @@ for (const name of only.length ? only : Object.keys(corpus)) {
     continue;
   }
   const started = Date.now();
-  const { findings, tools } = await scan(TOOLS, join(root, c.scan), true, () => {});
+  const { findings, tools } = await scan(TOOLS, join(root, c.scan), { offline: true });
   const seconds = Math.round((Date.now() - started) / 1000);
   const problems = tools.filter((t) => t.status === "failed" || t.status === "partial").map((t) => `${t.tool} ${t.status}: ${t.detail}`);
   if (c.kind === "owasp") {

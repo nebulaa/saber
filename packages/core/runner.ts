@@ -3,18 +3,19 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assetPath, assetProblem, imageProblem, type Lock } from "./lock.ts";
+import { isLoopback } from "./target.ts";
 import type { PlanStep, RawFinding, ToolAdapter, ToolContext, ToolRun } from "./types.ts";
 
 const TIMEOUT_MS = 10 * 60_000;
 const MAX_OUTPUT = 100 * 1024 * 1024;
 
-function docker(args: string[], name: string): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
+function docker(args: string[], name: string, timeoutMs: number): Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }> {
   return new Promise((resolve) => {
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       execFile("docker", ["rm", "-f", name], () => {});
-    }, TIMEOUT_MS);
+    }, timeoutMs);
     execFile("docker", args, { maxBuffer: MAX_OUTPUT, encoding: "utf8" }, (err, stdout, stderr) => {
       clearTimeout(timer);
       const code = !err ? 0 : typeof err.code === "number" ? err.code : -1;
@@ -23,22 +24,32 @@ function docker(args: string[], name: string): Promise<{ code: number; stdout: s
   });
 }
 
-export function dockerArgs(t: ToolAdapter, step: PlanStep, lock: Lock, src: string, out: string, name: string): string[] {
+export interface Dirs {
+  src: string;
+  out: string;
+  shared?: string;
+}
+
+export function dockerArgs(t: ToolAdapter, step: PlanStep, ctx: ToolContext, lock: Lock, dirs: Dirs, name: string): string[] {
   const mounts = Object.entries(t.mounts ?? {}).flatMap(([key, at]) => ["-v", `${assetPath(key, lock)}:${at}:ro`]);
+  const host = (t.hostMounts?.(ctx) ?? []).flatMap(([from, to]) => ["-v", `${from}:${to}:ro`]);
+  // By name only: values never appear in the process list.
+  const env = (t.env ?? []).filter((k) => process.env[k] !== undefined).flatMap((k) => ["-e", k]);
+  const network = t.network !== "target" ? t.network : ctx.target.kind === "web" && isLoopback(ctx.target.ref) ? "host" : "bridge";
   return [
     "run", "--rm", "--name", name, "--pull", "never",
-    "--network", t.network, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-    "--read-only", "--tmpfs", "/tmp:rw,exec,size=1g", "--pids-limit", "512", "--memory", "4g",
-    "--user", `${process.getuid!()}:${process.getgid!()}`, "-e", "HOME=/tmp", "-w", "/tmp",
-    "-v", `${src}:/src:ro`, "-v", `${out}:/out`, ...mounts,
-    ...(t.entrypoint ? ["--entrypoint", t.entrypoint] : []),
+    "--network", network, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+    "--read-only", "--tmpfs", "/tmp:rw,exec,size=2g", "--pids-limit", "1024", "--memory", "4g",
+    "--user", `${process.getuid!()}:${process.getgid!()}`, "-e", "HOME=/tmp", "-w", "/tmp", ...env,
+    "-v", `${dirs.src}:/src:ro`, "-v", `${dirs.out}:/out`, ...(dirs.shared ? ["-v", `${dirs.shared}:/shared`] : []), ...mounts, ...host,
+    ...(t.entrypoint !== undefined ? ["--entrypoint", t.entrypoint] : []),
     step.image!, ...step.args!,
   ];
 }
 
 /** Run one planned step. Anything unexpected is `failed`, never an empty success. */
 export async function runTool(
-  t: ToolAdapter, step: PlanStep, ctx: ToolContext, lock: Lock, src: string, outRoot: string,
+  t: ToolAdapter, step: PlanStep, ctx: ToolContext, lock: Lock, work: { src: string; out: string; shared?: string },
 ): Promise<{ run: ToolRun; findings: RawFinding[] }> {
   const started = Date.now();
   const done = (status: ToolRun["status"], detail?: string, findings: RawFinding[] = []) => ({
@@ -50,14 +61,15 @@ export async function runTool(
   const missing = imageProblem(step.image!) ?? Object.keys(t.mounts ?? {}).map((k) => assetProblem(k, lock)).find(Boolean);
   if (missing) return done("failed", missing);
 
-  const out = join(outRoot, t.id);
+  const out = join(work.out, t.id);
   mkdirSync(out, { recursive: true, mode: 0o700 });
   const name = `saber-${t.id}-${randomUUID().slice(0, 8)}`;
-  const res = await docker(dockerArgs(t, step, lock, src, out, name), name);
+  const timeout = (t.timeoutMinutes ?? Math.min(ctx.target.scope?.maxMinutes ?? Infinity, TIMEOUT_MS / 60000)) * 60000;
+  const res = await docker(dockerArgs(t, step, ctx, lock, { src: work.src, out, shared: work.shared }, name), name, timeout);
   writeFileSync(join(out, "stderr.log"), res.stderr);
   if (t.stdout) writeFileSync(join(out, t.output), res.stdout);
 
-  if (res.timedOut) return done("failed", `timed out after ${TIMEOUT_MS / 60000} min`);
+  if (res.timedOut) return done("failed", `timed out after ${timeout / 60000} min`);
   const tail = res.stderr.trim().split("\n").slice(-3).join(" ").slice(-300);
   if (!t.okExitCodes.includes(res.code)) return done("failed", `exit ${res.code}: ${tail}`);
   const file = join(out, t.output);

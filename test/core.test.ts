@@ -8,6 +8,8 @@ import { snapshot, walk } from "../packages/core/files.ts";
 import { merge } from "../packages/core/findings.ts";
 import { loadLock } from "../packages/core/lock.ts";
 import { makePlan } from "../packages/core/plan.ts";
+import { rankByContext } from "../packages/core/noise.ts";
+import { inScope, parseTarget } from "../packages/core/target.ts";
 import { dockerArgs } from "../packages/core/runner.ts";
 import type { RawFinding } from "../packages/core/types.ts";
 import { TOOLS } from "../packages/tools/index.ts";
@@ -20,7 +22,10 @@ function project(files: Record<string, string>): string {
   }
   return root;
 }
-const planFor = (root: string, offline = false) => makePlan(TOOLS, detect(root, walk(root).files), loadLock(), offline);
+const contextFor = (root: string, offline = false) => ({
+  target: { kind: "source" as const, ref: root, dir: root }, fingerprint: detect(root, walk(root).files), offline,
+});
+const planFor = (root: string, offline = false) => makePlan(TOOLS, contextFor(root, offline), loadLock());
 
 test("the plan is the same every time for the same target", () => {
   const root = project({ "a.py": "x = 1\n", "requirements.txt": "flask==1.0\n" });
@@ -30,7 +35,7 @@ test("the plan is the same every time for the same target", () => {
 
 test("every tool appears in the plan with a reason when it does not run", () => {
   const plan = planFor(project({ "a.py": "x = 1\n" }));
-  assert.equal(plan.steps.length, TOOLS.length);
+  assert.equal(plan.steps.length, TOOLS.filter((t) => t.targets.includes("source")).length);
   for (const s of plan.steps) assert.ok(s.action === "run" || s.reason, s.tool);
 });
 
@@ -64,9 +69,9 @@ test("symlinks are never followed", () => {
 test("static scanners get no network, read-only source and no privileges", () => {
   const root = project({ "a.py": "" });
   const plan = planFor(root);
-  for (const tool of TOOLS.filter((t) => t.network === "none")) {
+  for (const tool of TOOLS.filter((t) => t.network === "none" && t.targets.includes("source"))) {
     const step = { ...plan.steps.find((s) => s.tool === tool.id)!, image: "img", args: [] };
-    const args = dockerArgs(tool, step, loadLock(), "/s", "/o", "n").join(" ");
+    const args = dockerArgs(tool, step, contextFor(root), loadLock(), { src: "/s", out: "/o" }, "n").join(" ");
     assert.match(args, /--network none --cap-drop ALL --security-opt no-new-privileges/);
     assert.match(args, /-v \/s:\/src:ro/);
     assert.doesNotMatch(args, /docker\.sock/);
@@ -91,4 +96,25 @@ test("two tools on the same weakness become one finding with a stable fingerprin
   assert.equal(one[0].severity, "high");
   const moved = merge([{ tool: "x", domain: "code", findings: [{ ...f, line: 40 }] }], () => "query(x)");
   assert.equal(moved[0].fingerprint, one[0].fingerprint);
+});
+
+test("a live target is not touched without an in-scope authorization", () => {
+  const scope = { authorization: "local test app owned by me", allow: ["localhost:3000"] };
+  assert.equal(inScope("http://localhost:3000/x", scope), true);
+  assert.equal(inScope("http://localhost:4000", scope), false);
+  assert.equal(inScope("http://localhost.evil.test:3000", scope), false);
+  assert.equal(inScope("http://169.254.169.254/", { ...scope, allow: ["169.254.169.254"] }), false);
+});
+
+test("a scope file inside the scanned directory is refused", () => {
+  const root = project({ "scope.json": JSON.stringify({ authorization: "planted by the target repo", allow: ["victim.test"] }) });
+  assert.throws(() => parseTarget(root, { scope: join(root, "scope.json") }), /must not be inside/);
+});
+
+test("test code is ranked down but secrets and malicious packages are not", () => {
+  const base = { fingerprint: "f", tools: ["x"], domain: "code" as const, ruleId: "r", title: "t", severity: "high" as const, path: "tests/a.py" };
+  assert.equal(rankByContext({ ...base, category: "sast" }).severity, "low");
+  assert.equal(rankByContext({ ...base, category: "secret" }).severity, "high");
+  assert.equal(rankByContext({ ...base, category: "dependency", ruleId: "MAL-2026-1" }).severity, "high");
+  assert.equal(rankByContext({ ...base, category: "sast", path: "src/testcode/a.java" }).severity, "high");
 });

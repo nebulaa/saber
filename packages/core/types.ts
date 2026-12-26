@@ -1,8 +1,31 @@
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
-export type Domain = "code" | "supply-chain" | "build";
-export type Category = "sast" | "secret" | "dependency" | "iac" | "dockerfile" | "ci" | "suppression";
+export type Domain = "code" | "supply-chain" | "build" | "artifact" | "test" | "cloud" | "ai";
+export type Category = "sast" | "secret" | "dependency" | "iac" | "dockerfile" | "ci" | "suppression" | "dast" | "cloud" | "ai" | "model";
+
+export type TargetKind = "source" | "image" | "web" | "llm" | "k8s" | "cloud";
+/** passive sends nothing to a live system; light sends normal requests; intrusive sends attacks. */
+export type Intrusiveness = "passive" | "light" | "intrusive";
+
+export interface Scope {
+  authorization: string;
+  /** Hosts that may be tested, as `host` or `host:port`. */
+  allow: string[];
+  intrusive?: boolean;
+  maxMinutes?: number;
+  /** Requests per second. */
+  rateLimit?: number;
+}
+
+export interface Target {
+  kind: TargetKind;
+  /** What the user typed, minus the prefix: directory, image ref, URL, profile or context. */
+  ref: string;
+  /** Source directory: the target for `source`, or `--source` alongside a web target. */
+  dir?: string;
+  scope?: Scope;
+}
 
 export interface Finding {
   fingerprint: string;
@@ -13,12 +36,14 @@ export interface Finding {
   title: string;
   severity: Severity;
   cwe?: string;
-  /** Path relative to the scanned root. */
+  /** Path relative to the scanned root, or a URL or resource id for live targets. */
   path: string;
   line?: number;
   endLine?: number;
   package?: { name: string; version: string; ecosystem: string; fixed?: string };
   aliases?: string[];
+  /** Why the finding was ranked down: test code, vendored code, development dependency. */
+  context?: string;
 }
 
 export type RawFinding = Omit<Finding, "fingerprint" | "tools" | "domain">;
@@ -41,6 +66,8 @@ export interface Fingerprint {
 }
 
 export interface ToolContext {
+  target: Target;
+  /** Describes the source directory; empty for targets without one. */
   fingerprint: Fingerprint;
   offline: boolean;
 }
@@ -52,13 +79,26 @@ export interface ToolAdapter {
   image: string;
   /** Extra locked assets to mount read-only: asset key to container path. */
   mounts?: Record<string, string>;
-  network: "none" | "bridge";
+  /** `target` reaches a live system: bridge, or the host network for loopback targets. */
+  network: "none" | "bridge" | "target";
+  targets: TargetKind[];
+  intrusiveness?: Intrusiveness;
+  /** Tools run stage by stage; later stages can read what earlier ones left in /shared. */
+  stage?: number;
+  /** Names of host environment variables passed into the container, when set. */
+  env?: string[];
+  /** Read-only host paths, such as a kubeconfig. */
+  hostMounts?(ctx: ToolContext): [from: string, to: string][];
+  /** Files written into /src before the run, such as a scan plan. */
+  inputs?(ctx: ToolContext): Record<string, string>;
+  /** Override for tools that need longer than the default 10 minutes. */
+  timeoutMinutes?: number;
   /** Destinations that receive data from the target, shown to the user. */
   sends?: string;
   entrypoint?: string;
   /** Why the tool does not apply, or undefined if it does. */
   notApplicable(ctx: ToolContext): string | undefined;
-  /** Source is mounted at /src (read-only), results go to /out. */
+  /** The input is mounted at /src (read-only), results go to /out. */
   args(ctx: ToolContext): string[];
   okExitCodes: number[];
   /** Result file inside /out. When stdout is true, stdout is saved there. */

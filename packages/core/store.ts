@@ -28,6 +28,8 @@ export interface Run {
 export function openStore() {
   mkdirSync(home(), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(join(home(), "saber.db"));
+  // Scans may run side by side.
+  db.exec("PRAGMA busy_timeout = 10000");
   db.exec(`
     CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY, target TEXT, started_at TEXT, plan TEXT, tools TEXT);
     CREATE TABLE IF NOT EXISTS findings (run_id INTEGER, fingerprint TEXT, data TEXT, PRIMARY KEY (run_id, fingerprint));

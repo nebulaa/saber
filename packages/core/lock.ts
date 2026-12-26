@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -12,7 +12,19 @@ export interface Lock {
 
 export const ROOT = join(import.meta.dirname, "../..");
 export const home = () => process.env.SABER_HOME ?? join(homedir(), ".local/share/saber");
-export const loadLock = (): Lock => JSON.parse(readFileSync(join(ROOT, "saber.lock.json"), "utf8"));
+/** Merges locks/*.json, one file per tool group. A key may be defined only once. */
+export function loadLock(): Lock {
+  const lock: Lock = { images: {}, files: {}, repos: {} };
+  for (const file of readdirSync(join(ROOT, "locks")).filter((f) => f.endsWith(".json")).sort()) {
+    const part = JSON.parse(readFileSync(join(ROOT, "locks", file), "utf8")) as Partial<Lock>;
+    for (const section of ["images", "files", "repos"] as const)
+      for (const [key, value] of Object.entries(part[section] ?? {})) {
+        if (lock[section][key]) throw new Error(`${key} is locked twice`);
+        (lock[section] as Record<string, unknown>)[key] = value;
+      }
+  }
+  return lock;
+}
 
 const sha256 = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 

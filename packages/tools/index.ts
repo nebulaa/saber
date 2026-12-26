@@ -1,5 +1,9 @@
 import type { ParseResult, RawFinding, Severity, ToolAdapter } from "../core/types.ts";
+import { AI_TOOLS } from "./ai.ts";
+import { CLOUD_TOOLS } from "./cloud.ts";
+import { IMAGE_TOOLS } from "./image.ts";
 import { parseSarif, relative } from "./sarif.ts";
+import { WEB_TOOLS } from "./web.ts";
 
 const none = (items: unknown[], what: string) => (items.length ? undefined : `no ${what} found`);
 
@@ -15,6 +19,7 @@ const PATTERN_ONLY =
   /(python_sql_rule-hardcoded-sql-expression|python_deserialization_rule-(pickle|yaml-load)|java_inject_rule-(CommandInjection|LDAPInjection|SpotbugsPathTraversalAbsolute)|java_xss_rule-XSSReqParamToServletWriter|python_eval_rule-eval|python_exec_rule-(exec-used|subprocess-popen-shell-true)|python_xml_rule-(minidom|sax)|javascript_pathtraversal_rule-non-literal-fs-filename)$/;
 
 const opengrep: ToolAdapter = {
+  targets: ["source"],
   id: "opengrep",
   domain: "code",
   image: "debian",
@@ -36,6 +41,7 @@ const opengrep: ToolAdapter = {
 };
 
 const bandit: ToolAdapter = {
+  targets: ["source"],
   id: "bandit",
   domain: "code",
   image: "bandit",
@@ -69,6 +75,7 @@ const bandit: ToolAdapter = {
 };
 
 const kingfisher: ToolAdapter = {
+  targets: ["source"],
   id: "kingfisher",
   domain: "code",
   image: "kingfisher",
@@ -89,6 +96,7 @@ const kingfisher: ToolAdapter = {
 };
 
 const osv: ToolAdapter = {
+  targets: ["source"],
   id: "osv-scanner",
   domain: "supply-chain",
   image: "osv-scanner",
@@ -121,6 +129,7 @@ const osv: ToolAdapter = {
             severity: id.startsWith("MAL-") || score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 || !score ? "medium" : "low",
             path: relative(result.source.path),
             package: { name: p.package.name, version: p.package.version, ecosystem: p.package.ecosystem, fixed },
+            context: p.dependency_groups?.includes("dev") ? "development dependency" : undefined,
             aliases: group.aliases,
           });
         }
@@ -131,6 +140,7 @@ const osv: ToolAdapter = {
 };
 
 const syft: ToolAdapter = {
+  targets: ["source"],
   id: "syft",
   domain: "supply-chain",
   image: "syft",
@@ -143,6 +153,7 @@ const syft: ToolAdapter = {
 };
 
 const checkov: ToolAdapter = {
+  targets: ["source"],
   id: "checkov",
   domain: "build",
   image: "checkov",
@@ -156,6 +167,7 @@ const checkov: ToolAdapter = {
 };
 
 const hadolint: ToolAdapter = {
+  targets: ["source"],
   id: "hadolint",
   domain: "build",
   image: "hadolint",
@@ -170,6 +182,7 @@ const hadolint: ToolAdapter = {
 };
 
 const zizmor: ToolAdapter = {
+  targets: ["source"],
   id: "zizmor",
   domain: "build",
   image: "zizmor",
@@ -182,4 +195,4 @@ const zizmor: ToolAdapter = {
   parse: (raw) => parseSarif(raw, "ci"),
 };
 
-export const TOOLS: ToolAdapter[] = [opengrep, bandit, kingfisher, osv, syft, checkov, hadolint, zizmor];
+export const TOOLS: ToolAdapter[] = [opengrep, bandit, kingfisher, osv, syft, checkov, hadolint, zizmor, ...IMAGE_TOOLS, ...WEB_TOOLS, ...AI_TOOLS, ...CLOUD_TOOLS];

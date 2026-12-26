@@ -1,44 +1,69 @@
-import { readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { detect } from "./detect.ts";
 import { snapshot, walk } from "./files.ts";
-import { merge } from "./findings.ts";
+import { merge, rank } from "./findings.ts";
 import { home, loadLock } from "./lock.ts";
+import { rankByContext } from "./noise.ts";
 import { makePlan } from "./plan.ts";
 import { runTool } from "./runner.ts";
 import { openStore } from "./store.ts";
-import type { Finding, RawFinding, ToolAdapter, ToolRun } from "./types.ts";
+import { parseTarget, saveImage } from "./target.ts";
+import type { Finding, RawFinding, Target, ToolAdapter, ToolContext, ToolRun } from "./types.ts";
 
-export function prepare(tools: ToolAdapter[], target: string, offline: boolean) {
-  const root = realpathSync(target);
-  if (!statSync(root).isDirectory()) throw new Error("only source directories are supported in this version");
-  const { files, skipped } = walk(root);
-  const lock = loadLock();
-  const fingerprint = detect(root, files);
-  const plan = makePlan(tools, fingerprint, lock, offline);
-  if (skipped.length) plan.uncovered.push(`${skipped.length} file(s) not scanned: ${skipped.slice(0, 5).join(", ")}`);
-  plan.uncovered.push("git history, node_modules and virtualenvs are not scanned");
-  return { root, files, lock, fingerprint, plan };
+export interface ScanOptions {
+  offline?: boolean;
+  source?: string;
+  scope?: string;
 }
 
+export function prepare(tools: ToolAdapter[], input: string, options: ScanOptions = {}) {
+  const target = parseTarget(input, options);
+  const { files, skipped } = target.dir ? walk(target.dir) : { files: [], skipped: [] };
+  const lock = loadLock();
+  const fingerprint = detect(target.dir ?? "", files);
+  const ctx: ToolContext & { fingerprint: typeof fingerprint } = { target, fingerprint, offline: options.offline ?? false };
+  const plan = makePlan(tools, ctx, lock);
+  if (skipped.length) plan.uncovered.push(`${skipped.length} file(s) not scanned: ${skipped.slice(0, 5).join(", ")}`);
+  if (target.dir) plan.uncovered.push("git history, node_modules and virtualenvs are not scanned");
+  return { target, files, lock, ctx, plan };
+}
+
+/** The key under which runs and verdicts for a target are stored. */
+export const targetKey = (t: Target) => (t.kind === "source" ? t.ref : `${t.kind}:${t.ref}`);
+
 export async function scan(
-  tools: ToolAdapter[], target: string, offline: boolean, progress: (r: ToolRun) => void,
+  tools: ToolAdapter[], input: string, options: ScanOptions = {}, progress: (r: ToolRun) => void = () => {},
 ): Promise<{ runId: number; tools: ToolRun[]; findings: Finding[] }> {
   const startedAt = new Date().toISOString();
-  const { root, files, lock, fingerprint, plan } = prepare(tools, target, offline);
-  const work = join(home(), "runs", startedAt.replace(/[:.]/g, "-"));
-  const src = join(work, "src");
-  const dropped = snapshot(root, files, src);
+  const { target, files, lock, ctx, plan } = prepare(tools, input, options);
+  const work = join(home(), "runs", `${startedAt.replace(/[:.]/g, "-")}-${process.pid}`);
+  const dirs = { src: join(work, "src"), out: join(work, "out"), shared: join(work, "shared") };
+  for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });
   try {
-    const results = await Promise.all(
-      tools.map(async (t) => {
-        const step = plan.steps.find((s) => s.tool === t.id)!;
-        const result = await runTool(t, step, { fingerprint, offline }, lock, src, join(work, "out"));
-        progress(result.run);
-        return result;
-      }),
-    );
-    const own: RawFinding[] = [...dropped, ...suppressionMarkers(root, fingerprint.iac.concat(fingerprint.dockerfiles))];
+    const dropped = target.dir ? snapshot(target.dir, files, dirs.src) : [];
+    if (target.kind === "image" && plan.steps.some((s) => s.action === "run")) saveImage(target.ref, dirs.src);
+
+    const planned = tools.filter((t) => plan.steps.some((s) => s.tool === t.id));
+    for (const t of planned)
+      for (const [name, text] of Object.entries(plan.steps.find((s) => s.tool === t.id)!.action === "run" ? (t.inputs?.(ctx) ?? {}) : {})) {
+        mkdirSync(dirname(join(dirs.src, name)), { recursive: true });
+        writeFileSync(join(dirs.src, name), text);
+      }
+
+    const results: Awaited<ReturnType<typeof runTool>>[] = [];
+    for (const stage of [...new Set(planned.map((t) => t.stage ?? 0))].sort((a, b) => a - b)) {
+      results.push(...(await Promise.all(
+        planned.filter((t) => (t.stage ?? 0) === stage).map(async (t) => {
+          const step = plan.steps.find((s) => s.tool === t.id)!;
+          const result = await runTool(t, step, ctx, lock, dirs);
+          progress(result.run);
+          return result;
+        }),
+      )));
+    }
+
+    const own: RawFinding[] = [...dropped, ...(target.dir ? suppressionMarkers(target.dir, ctx.fingerprint.iac.concat(ctx.fingerprint.dockerfiles)) : [])];
     const cache = new Map<string, string[]>();
     const findings = merge(
       [
@@ -46,17 +71,17 @@ export async function scan(
         { tool: "saber", domain: "code" as const, findings: own },
       ],
       (path, line) => {
-        if (!files.includes(path)) return "";
-        if (!cache.has(path)) cache.set(path, readFileSync(join(root, path), "utf8").split("\n"));
+        if (!target.dir || !files.includes(path)) return "";
+        if (!cache.has(path)) cache.set(path, readFileSync(join(target.dir, path), "utf8").split("\n"));
         return cache.get(path)![line - 1] ?? "";
       },
-    );
+    ).map(rankByContext).sort((a, b) => rank(a.severity) - rank(b.severity));
     const runs = results.map((r) => r.run);
-    const runId = openStore().saveRun(root, startedAt, plan, runs, findings);
+    const runId = openStore().saveRun(targetKey(target), startedAt, plan, runs, findings);
     return { runId, tools: runs, findings };
   } finally {
     // The snapshot and raw tool output both quote source, including secrets.
-    rmSync(process.env.SABER_KEEP_RAW ? src : work, { recursive: true, force: true });
+    rmSync(process.env.SABER_KEEP_RAW ? dirs.src : work, { recursive: true, force: true });
   }
 }
 

@@ -8,14 +8,18 @@ import { review, selectChunks } from "../agent/review.ts";
 import { triageable, triageFinding } from "../agent/triage.ts";
 import { walk } from "../core/files.ts";
 import { merge, rank } from "../core/findings.ts";
+import { groupDependencies } from "../core/group.ts";
 import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
 import { prepare, scan } from "../core/scan.ts";
 import { openStore } from "../core/store.ts";
 import { SEVERITIES, type Finding, type Severity, type ToolRun } from "../core/types.ts";
 import { TOOLS } from "../tools/index.ts";
 
-const USAGE = `saber plan <dir>                 show what would run
-saber scan <dir>                 run the scanners
+const USAGE = `saber plan <target>              show what would run
+saber scan <target>              run the scanners
+
+  <target>  ./dir | image:name:tag | https://app (with --scope) | llm:url | k8s:context | cloud:aws
+
 saber triage [--run N]           have the model judge findings (sends code to it)
 saber review [--run N]           have the model look for logic flaws (sends source files)
 saber findings [--run N]         list findings
@@ -23,6 +27,8 @@ saber tools pull                 download pinned scanners and rules
 saber doctor                     check what can run here
 
   --offline              skip tools that need the network
+  --scope <file>         JSON scope file authorizing tests of a live target
+  --source <dir>         source of a web target, to discover its endpoints
   --severity <level>     show this level and above (default: low)
   --fail-on <level>      exit 2 at this level and above (default: high)
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
@@ -35,6 +41,8 @@ const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     offline: { type: "boolean", default: false },
+    scope: { type: "string" },
+    source: { type: "string" },
     json: { type: "boolean", default: false },
     severity: { type: "string", default: "low" },
     "fail-on": { type: "string", default: "high" },
@@ -67,14 +75,20 @@ function printFindings(runId: number, findings: Finding[]) {
   const store = openStore();
   const min = rank(level(opt.severity));
   const shown = findings.filter((f) => rank(f.severity) <= min);
-  for (const f of shown) {
+  for (const f of shown.filter((f) => f.category !== "dependency")) {
     const v = store.verdict(runId, f.fingerprint);
-    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${f.path}${f.line ? `:${f.line}` : ""}`);
-    out(`         ${f.title.slice(0, 110)}  [${f.tools.join("+")}]${f.package?.fixed ? `  fixed in ${f.package.fixed}` : ""}`);
+    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${f.path}${f.line ? `:${f.line}` : ""}${f.context ? `  (${f.context})` : ""}`);
+    out(`         ${f.title.slice(0, 110)}  [${f.tools.join("+")}]`);
     if (v) out(`         => ${v.verdict}${v.override ? ` (${v.override})` : ""}${v.reasoning ? `: ${v.reasoning}` : ""}`);
   }
+  const groups = groupDependencies(shown);
+  for (const g of groups) {
+    out(`${g.severity.toUpperCase().padEnd(9)}${g.name} ${g.version}  ${g.path}${g.context ? `  (${g.context})` : ""}`);
+    out(`         ${g.count} advisor${g.count === 1 ? "y" : "ies"}, e.g. ${g.example}${g.fixed ? `; upgrade to ${g.fixed} or later` : "; no fixed version listed"}`);
+  }
   const hidden = findings.length - shown.length;
-  out(`\n${shown.length} finding(s)${hidden ? `, ${hidden} below ${opt.severity}` : ""}`);
+  const deps = shown.filter((f) => f.category === "dependency").length;
+  out(`\n${shown.length - deps} finding(s)${deps ? `, ${deps} dependency advisories in ${groups.length} package(s)` : ""}${hidden ? `, ${hidden} below ${opt.severity}` : ""}`);
 }
 
 function lastRun() {
@@ -92,10 +106,11 @@ async function main(): Promise<number> {
   }
   switch (command) {
     case "plan": {
-      const { plan, fingerprint } = prepare(TOOLS, arg ?? ".", opt.offline);
-      if (opt.json) out(JSON.stringify({ fingerprint, plan }, null, 2));
+      const { plan, ctx, target } = prepare(TOOLS, arg ?? ".", opt);
+      const fingerprint = ctx.fingerprint;
+      if (opt.json) out(JSON.stringify({ target, fingerprint, plan }, null, 2));
       else {
-        out(`${fingerprint.root}\n${fingerprint.files} files; languages: ${fingerprint.languages.join(", ") || "none"}\nplan ${plan.hash}\n`);
+        out(`${target.kind}: ${target.ref}${target.dir && target.kind === "source" ? `\n${fingerprint.files} files; languages: ${fingerprint.languages.join(", ") || "none"}` : ""}\nplan ${plan.hash}\n`);
         for (const s of plan.steps) out(`  ${s.action.padEnd(15)}${s.tool.padEnd(13)}${s.reason ?? ""}`);
         for (const u of plan.uncovered) out(`  not covered    ${u}`);
         for (const t of TOOLS) if (t.sends && plan.steps.find((s) => s.tool === t.id)?.action === "run") out(`\n${t.id} sends ${t.sends}`);
@@ -104,7 +119,7 @@ async function main(): Promise<number> {
     }
     case "scan": {
       const threshold = rank(level(opt["fail-on"]));
-      const result = await scan(TOOLS, arg ?? ".", opt.offline, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
+      const result = await scan(TOOLS, arg ?? ".", opt, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
       const run = openStore().run(result.runId)!;
       if (opt.json) out(JSON.stringify({ run, findings: result.findings }, null, 2));
       else {
