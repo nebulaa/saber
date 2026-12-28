@@ -4,7 +4,6 @@
   <p><strong>Deterministic scanners find it. Your model judges it. You merge the fix.</strong></p>
   <p>An open-source security suite for your terminal, covering code, dependencies, containers, web apps, models, agent skills and more.</p>
   <p>
-    <a href="https://github.com/nebulaa/saber/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nebulaa/saber/actions/workflows/ci.yml/badge.svg" /></a>
     <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-f08c00" /></a>
     <img alt="Node 24+" src="https://img.shields.io/badge/node-24%2B-fab005" />
     <img alt="Status: 0.1, early" src="https://img.shields.io/badge/status-0.1%20early-d9480f" />
