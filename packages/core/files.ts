@@ -47,7 +47,8 @@ export function snapshot(root: string, files: string[], dest: string): RawFindin
   const dropped: RawFinding[] = [];
   mkdirSync(dest, { recursive: true, mode: 0o700 });
   for (const f of files) {
-    if (SCANNER_CONFIG.test(f)) {
+    // A workflow that happens to be named after a scanner is something to scan, not its config.
+    if (SCANNER_CONFIG.test(f) && !/^\.github\/workflows\/[^/]+$/.test(f)) {
       dropped.push({
         category: "suppression",
         ruleId: "saber/scanner-config-ignored",

@@ -1,0 +1,97 @@
+name: Saber
+description: Scan the checkout with Saber. On a pull request, fail only on findings that are not in the base commit.
+inputs:
+  fail-on:
+    description: Exit 2 at this severity and above (critical, high, medium, low, info).
+    required: false
+    default: high
+  allow-incomplete:
+    description: >
+      If true, a head scan that exits 4 (incomplete coverage) does not fail the job.
+      Default false. Does not apply to the base scan. Saber returns 4 instead of 2 when
+      coverage is incomplete, so this can also hide findings.
+    required: false
+    default: "false"
+  offline:
+    description: Skip tools and feeds that need the network. A skipped tool is incomplete coverage (exit 4).
+    required: false
+    default: "false"
+  skip-venv:
+    description: Do not treat a skipped virtualenv as incomplete coverage.
+    required: false
+    default: "false"
+  pull:
+    description: >
+      Lock groups to download (core, image, web, ai, cloud). A source scan needs
+      core, image (modelaudit) and ai (skillspector).
+    required: false
+    default: core image ai
+  upload-sarif:
+    description: >
+      Send results to GitHub code scanning: auto, true or false. auto uploads only for public
+      repositories, because a private one without code scanning fails the upload and the job.
+    required: false
+    default: auto
+  target:
+    description: Directory to scan as the head. Already checked out. Empty means the workspace. Not a baseline path.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24"
+
+    - name: Install Saber
+      shell: bash
+      run: |
+        set -euo pipefail
+        npm ci --ignore-scripts --prefix "$GITHUB_ACTION_PATH"
+
+    - name: Scan
+      shell: bash
+      env:
+        # Set here, not inherited, so the calling job cannot point these elsewhere.
+        SABER_EVENT_NAME: ${{ github.event_name }}
+        SABER_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        SABER_BASE_REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        SABER_HEAD: ${{ inputs.target }}
+        SABER_FAIL_ON: ${{ inputs.fail-on }}
+        SABER_ALLOW_INCOMPLETE: ${{ inputs.allow-incomplete }}
+        SABER_OFFLINE: ${{ inputs.offline }}
+        SABER_SKIP_VENV: ${{ inputs.skip-venv }}
+        SABER_PULL_GROUPS: ${{ inputs.pull }}
+        SABER_ASSET_HOME: ${{ runner.temp }}/saber-assets
+      run: bash "$GITHUB_ACTION_PATH/ci/gate.sh"
+
+    - name: Decide on code scanning upload
+      id: sarif
+      if: always()
+      shell: bash
+      env:
+        SARIF: ${{ runner.temp }}/saber.sarif
+        EVENT_NAME: ${{ github.event_name }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        THIS_REPO: ${{ github.repository }}
+        UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+      run: bash "$GITHUB_ACTION_PATH/ci/should-upload-sarif.sh"
+
+    - name: Upload SARIF
+      if: always() && steps.sarif.outputs.upload == 'true'
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ runner.temp }}/saber.sarif
+        category: saber
+
+    - name: Upload report and SBOM
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: saber-results
+        if-no-files-found: ignore
+        path: |
+          ${{ runner.temp }}/saber-report.html
+          ${{ runner.temp }}/saber-sbom.cdx.json

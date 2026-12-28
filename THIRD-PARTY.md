@@ -23,4 +23,6 @@ Saber does not include or modify these tools. `saber tools pull` downloads them 
 | garak | Apache-2.0 | LLM endpoints |
 | socat | GPL-2.0 | loopback relay on Docker Desktop |
 
+Licence policy is applied by Saber to the Syft SBOM, not by running Grant. Offline, Grant reports the same licence strings Syft does — usually none, for a lockfile alone — and a `.grant.yaml` in the scanned tree can mark that run compliant.
+
 Licences were read from each project's GitHub page on 2026-12-26, except socat, whose licence was not re-checked. Also not reviewed: the licences inside each container image, the Python packages installed for SkillSpector and garak (listed in `locks/ai.json`), the vulnerability databases, and the GitLab SAST rules (only the MIT-licensed set is used).

@@ -1,6 +1,6 @@
 import { SEVERITIES } from "../../../../../../packages/core/types.ts";
 import { categories, findings, PAGE_SIZE, VERDICTS } from "../../../../lib/db.ts";
-import { loadRun, one, pageNumber, Pager, RunHeader, Sev, VerdictBadge, type Query } from "../../../../lib/ui.tsx";
+import { DecisionNote, ExploitMarks, loadRun, one, pageNumber, Pager, RunHeader, Sev, VerdictBadge, type Query } from "../../../../lib/ui.tsx";
 
 function Select({ name, value, all, options }: { name: string; value: string; all: string; options: string[] }) {
   return (
@@ -35,20 +35,24 @@ export default async function Findings({ params, searchParams }: { params: Promi
         <button type="submit">Filter</button>
         <a href={base}>clear</a>
       </form>
-      <p className="muted">{total} finding(s)</p>
+      <p className="muted">{total} finding(s), known-exploited first</p>
       <div className="scroll">
         <table>
-          <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Category</th><th>Verdict</th></tr></thead>
+          <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Category</th><th>Decision</th><th>Verdict</th></tr></thead>
           <tbody>
             {rows.map((f) => (
               <tr key={f.fingerprint}>
-                <td><Sev s={f.severity} /></td>
+                <td>
+                  <Sev s={f.severity} />
+                  <ExploitMarks kev={f.kev} epss={f.epss} />
+                </td>
                 <td>
                   <a href={`${base}/${encodeURIComponent(f.fingerprint)}`}>{f.title.slice(0, 200) || f.ruleId}</a>
                   <div className="muted">{f.ruleId} · {f.tools.join(" + ")}</div>
                 </td>
                 <td>{f.path}{f.line ? `:${f.line}` : ""}{f.context && <div className="muted">{f.context}</div>}</td>
                 <td>{f.category}</td>
+                <td>{f.decision ? <DecisionNote d={f.decision} compact /> : <span className="muted">—</span>}</td>
                 <td><VerdictBadge v={f.verdict} /></td>
               </tr>
             ))}

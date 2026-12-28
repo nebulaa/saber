@@ -1,18 +1,25 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { dashboard } from "./dashboard.ts";
 import { fix } from "./fix.ts";
+import { gate, isActive, loadBaselineFile, parseExpiry, type Baseline } from "../core/gate.ts";
 import { opencodeBackend } from "../agent/opencode.ts";
 import { review, selectChunks } from "../agent/review.ts";
 import { triageable, triageFinding } from "../agent/triage.ts";
 import { walk } from "../core/files.ts";
 import { merge, rank } from "../core/findings.ts";
 import { groupDependencies } from "../core/group.ts";
-import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
-import { prepare, scan } from "../core/scan.ts";
+import { assetProblem, dockerProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
+import { prepare, scan, targetKey } from "../core/scan.ts";
+import { loadView } from "../core/view.ts";
+import { toHtml } from "../export/report.ts";
+import { toSarif } from "../export/sarif.ts";
+import { toSbom } from "../export/sbom.ts";
+import { toVex } from "../export/vex.ts";
 import { openStore } from "../core/store.ts";
 import { SEVERITIES, type Finding, type Severity, type ToolRun } from "../core/types.ts";
 import { serve } from "../mcp/server.ts";
@@ -27,14 +34,26 @@ saber scan <target>              run the scanners
 saber triage [--run N]           have the model judge findings (sends code to it)
 saber review [--run N]           have the model look for logic flaws (sends source files)
 saber findings [--run N]         list findings
+saber report [--out <file>]      HTML report to hand to a customer or auditor
+saber sbom [--out <file>]        CycloneDX list of the components in a run
+saber export sarif|vex           SARIF for code scanning, or CycloneDX VEX
+saber accept <id> --reason <r>   accept a finding's risk (--expires 90d; --false-positive)
+saber revoke <id> --reason <r>   undo a decision
+saber baseline [--out <file>]    mark a run's findings as known, for --new-only
 saber fix [id...] [--pr]         fix findings on a new branch; --pr opens a draft PR
 saber dashboard                  local web UI for results (read-only)
 saber mcp --target <t> | --all   serve results to other apps over MCP (stdio, read-only)
-saber tools pull                 download pinned scanners and rules
+saber tools pull [group...]      download pinned scanners and rules (core image web ai cloud)
 saber doctor                     check what can run here
 
   --offline              skip tools that need the network
   --skip-venv            do not report skipped virtualenvs as incomplete coverage
+  --new-only             exit 2 only for findings that are not in the baseline
+  --baseline <file>      baseline kept outside the scanned code (implies --new-only)
+  --reason <text>        accept, revoke: why
+  --expires <when>       accept: 90d or YYYY-MM-DD (default 90d; false positives do not expire)
+  --false-positive       accept: record it as not a real flaw
+  --license-policy <file>  amend the built-in licence lists; keep it outside the scanned code
   --scope <file>         JSON scope file authorizing tests of a live target
   --source <dir>         source of a web target, to discover its endpoints
   --severity <level>     show this level and above (default: low)
@@ -67,6 +86,13 @@ const { values: opt, positionals } = parseArgs({
     "skip-venv": { type: "boolean", default: false },
     target: { type: "string", multiple: true },
     all: { type: "boolean", default: false },
+    "new-only": { type: "boolean", default: false },
+    baseline: { type: "string" },
+    reason: { type: "string" },
+    expires: { type: "string" },
+    "false-positive": { type: "boolean", default: false },
+    out: { type: "string" },
+    "license-policy": { type: "string" },
     help: { type: "boolean", default: false },
   },
 });
@@ -98,21 +124,34 @@ function printCoverage(tools: ToolRun[], uncovered: string[]) {
 function printFindings(runId: number, findings: Finding[]) {
   const store = openStore();
   const min = rank(level(opt.severity));
+  const decisions = store.decisions(store.run(runId)!.target);
   const shown = findings.filter((f) => rank(f.severity) <= min);
   for (const f of shown.filter((f) => f.category !== "dependency")) {
     const v = store.verdict(runId, f.fingerprint);
-    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${one(f.path)}${f.line ? `:${f.line}` : ""}${f.context ? `  (${f.context})` : ""}`);
+    const d = decisions.get(f.fingerprint);
+    out(`${f.severity.toUpperCase().padEnd(9)}${f.fingerprint}  ${one(f.path)}${f.line ? `:${f.line}` : ""}${f.context ? `  (${f.context})` : ""}${f.kev ? "  [KNOWN EXPLOITED]" : ""}`);
     out(`         ${one(f.title).slice(0, 110)}  [${f.tools.join("+")}]`);
+    if (isActive(d)) out(`         => ${d.kind} by ${one(d.by)}${d.expires ? ` until ${d.expires.slice(0, 10)}` : ""}: ${one(d.reason)}`);
     if (v) out(`         => ${v.verdict}${v.override ? ` (${v.override})` : ""}${v.reasoning ? `: ${one(v.reasoning)}` : ""}`);
   }
   const groups = groupDependencies(shown);
   for (const g of groups) {
-    out(`${g.severity.toUpperCase().padEnd(9)}${one(g.name)} ${one(g.version)}  ${one(g.path)}${g.context ? `  (${g.context})` : ""}`);
-    out(`         ${g.count} advisor${g.count === 1 ? "y" : "ies"}, e.g. ${one(g.example)}${g.fixed ? `; upgrade to ${one(g.fixed)} or later` : "; no fixed version listed"}`);
+    out(`${g.severity.toUpperCase().padEnd(9)}${one(g.name)} ${one(g.version)}  ${one(g.path)}${g.context ? `  (${g.context})` : ""}${g.kev ? "  [KNOWN EXPLOITED]" : ""}`);
+    out(`         ${g.count} advisor${g.count === 1 ? "y" : "ies"}, e.g. ${one(g.example)}${g.epss === undefined ? "" : `; highest EPSS ${(g.epss * 100).toFixed(1)}%`}${g.fixed ? `; upgrade to ${one(g.fixed)} or later` : "; no fixed version listed"}`);
   }
   const hidden = findings.length - shown.length;
   const deps = shown.filter((f) => f.category === "dependency").length;
   out(`\n${shown.length - deps} finding(s)${deps ? `, ${deps} dependency advisories in ${groups.length} package(s)` : ""}${hidden ? `, ${hidden} below ${opt.severity}` : ""}`);
+}
+
+/** Who made a decision, for the audit trail. A label, not authentication. */
+function whoami(): string {
+  try {
+    // Global config only: the scanned repository must not choose the name.
+    return execFileSync("git", ["config", "--global", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || userInfo().username;
+  } catch {
+    return userInfo().username;
+  }
 }
 
 function lastRun() {
@@ -142,18 +181,76 @@ async function main(): Promise<number> {
       return 0;
     }
     case "scan": {
-      const threshold = rank(level(opt["fail-on"]));
-      const result = await scan(TOOLS, arg ?? ".", opt, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
-      const run = openStore().run(result.runId)!;
-      if (opt.json) out(JSON.stringify({ run, findings: result.findings }, null, 2));
-      else {
+      level(opt["fail-on"]);
+      // Read the baseline first, so a bad one fails before a long scan.
+      const options = { ...opt, licensePolicy: opt["license-policy"] };
+      const { target, ctx } = prepare(TOOLS, arg ?? ".", options);
+      const baseline = opt.baseline
+        ? loadBaselineFile(opt.baseline, ctx.target.dir)
+        : opt["new-only"] ? openStore().baseline(targetKey(target)) : undefined;
+      if (opt["new-only"] && !baseline) throw new Error("no baseline for this target; run `saber baseline` after a scan, or pass --baseline <file>");
+      const result = await scan(TOOLS, arg ?? ".", options, (r) => r.status !== "not-applicable" && log(`${r.tool}: ${r.status}`));
+      const store = openStore();
+      const run = store.run(result.runId)!;
+      const verdict = gate(result.findings, {
+        failOn: level(opt["fail-on"]), decisions: store.decisions(run.target), baseline: baseline && new Set(baseline.fingerprints),
+      });
+      if (opt.json) out(JSON.stringify({ run, findings: result.findings, failing: verdict.failing.map((f) => f.fingerprint) }, null, 2));
+      else if (baseline) {
+        out(`New since the baseline of ${baseline.createdAt.slice(0, 10)} (known-exploited and malicious packages always count):`);
+        printFindings(run.id, verdict.open);
+        printCoverage(run.tools, run.plan.uncovered);
+        out(`\n${verdict.baselined} finding(s) already in the baseline, ${verdict.decided} decided\nrun ${run.id}, plan ${run.plan.hash}`);
+      } else {
         printFindings(run.id, result.findings);
         printCoverage(run.tools, run.plan.uncovered);
         out(`\nrun ${run.id}, plan ${run.plan.hash}`);
       }
       // A pyvenv.cfg is enough to make any folder look like a virtualenv, so skipping one needs saying.
       if (incomplete(run.tools) || result.oversized || (result.virtualenvs && !opt["skip-venv"])) return 4;
-      return result.findings.some((f) => f.category !== "suppression" && rank(f.severity) <= threshold) ? 2 : 0;
+      return verdict.failing.length ? 2 : 0;
+    }
+    case "accept":
+    case "revoke": {
+      const { run, findings, store } = lastRun();
+      if (!arg) throw new Error(`usage: saber ${command} <id> --reason <text>`);
+      const matches = findings.filter((f) => f.fingerprint.startsWith(arg));
+      if (matches.length !== 1) throw new Error(`finding ${arg}: ${matches.length ? "ambiguous" : "not found"}`);
+      const reason = opt.reason?.trim();
+      if (!reason) throw new Error("--reason is required: it is what an auditor will read");
+      const kind = command === "revoke" ? "revoked" : opt["false-positive"] ? "false_positive" : "accepted";
+      const expires = command === "revoke" ? undefined
+        : opt.expires ? parseExpiry(opt.expires) : kind === "accepted" ? parseExpiry("90d") : undefined;
+      store.saveDecision(run.target, matches[0].fingerprint, { kind, reason, by: whoami(), at: new Date().toISOString(), expires });
+      out(`${kind} ${matches[0].fingerprint}  ${one(matches[0].path)}${expires ? `; counts again after ${expires.slice(0, 10)}` : ""}`);
+      return 0;
+    }
+    case "report":
+    case "sbom":
+    case "export": {
+      if (command === "export" && arg !== "sarif" && arg !== "vex") throw new Error("usage: saber export sarif|vex [--out <file>]");
+      const view = loadView(opt.run ? Number(opt.run) : undefined);
+      const text = command === "report"
+        ? toHtml(view)
+        : `${JSON.stringify(command === "sbom" ? toSbom(view) : arg === "sarif" ? toSarif(view) : toVex(view), null, 2)}\n`;
+      // A report belongs in a file; the machine formats can be piped.
+      const file = opt.out ?? (command === "report" ? `saber-report-${view.run.id}.html` : undefined);
+      // Not through `out`, which would rewrite characters inside JSON strings.
+      if (!file) process.stdout.write(text);
+      else {
+        writeFileSync(file, text, { mode: 0o600 });
+        log(`wrote ${file} from run ${view.run.id} of ${one(view.run.target)}`);
+      }
+      return 0;
+    }
+    case "baseline": {
+      const { run, findings, store } = lastRun();
+      const b: Baseline = { version: 1, target: run.target, createdAt: new Date().toISOString(), fingerprints: findings.map((f) => f.fingerprint) };
+      if (opt.out) writeFileSync(opt.out, `${JSON.stringify(b, null, 2)}\n`);
+      else store.saveBaseline(run.target, b);
+      const gaps = incomplete(run.tools);
+      out(`baseline of ${b.fingerprints.length} finding(s) from run ${run.id}${opt.out ? ` written to ${opt.out}` : " saved"}${gaps ? "\nwarning: that run had incomplete coverage, so later scans may report old findings as new" : ""}`);
+      return 0;
     }
     case "findings": {
       const { run, findings, store } = lastRun();
@@ -212,7 +309,7 @@ async function main(): Promise<number> {
       const limit = Number(opt.limit);
       if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
       return fix(TOOLS, run, findings, {
-        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, log: (s) => log(one(s)), out,
+        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, licensePolicy: opt["license-policy"], log: (s) => log(one(s)), out,
         backend: opt["no-llm"] ? undefined : opencodeBackend(opt.model),
       });
     }
@@ -232,8 +329,9 @@ async function main(): Promise<number> {
       return 0;
     }
     case "tools": {
-      if (arg !== "pull") throw new Error("usage: saber tools pull");
-      await pull(log);
+      if (arg !== "pull") throw new Error("usage: saber tools pull [core|image|web|ai|cloud...]");
+      const groups = positionals.slice(2);
+      await pull(log, groups.length ? groups : undefined);
       out("tools ready");
       return 0;
     }
@@ -251,15 +349,17 @@ async function main(): Promise<number> {
           return `${cmd} is not available`;
         }
       };
-      check("docker", has("docker", "info"));
+      const docker = dockerProblem();
+      check("docker", docker);
       check("git", has("git", "--version"));
       check("opencode (triage only)", has("opencode", "--version"));
-      for (const [key, ref] of Object.entries(lock.images)) check(`image ${key}`, imageProblem(ref));
+      if (docker) out(`  --   ${Object.keys(lock.images).length} images not checked: Docker is needed`);
+      else for (const [key, ref] of Object.entries(lock.images)) check(`image ${key}`, imageProblem(ref));
       for (const key of [...Object.keys(lock.files), ...Object.keys(lock.repos)]) check(`asset ${key}`, assetProblem(key, lock));
       return bad ? 1 : 0;
     }
     default:
-      throw new Error(`unknown command: ${command}\n${USAGE}`);
+      throw new Error(`unknown command: ${command}; run \`saber help\` for the list`);
   }
 }
 

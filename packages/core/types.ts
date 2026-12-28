@@ -2,7 +2,7 @@ export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
 export type Domain = "code" | "supply-chain" | "build" | "artifact" | "test" | "cloud" | "ai";
-export type Category = "sast" | "secret" | "dependency" | "iac" | "dockerfile" | "ci" | "suppression" | "dast" | "cloud" | "ai" | "model";
+export type Category = "sast" | "secret" | "dependency" | "license" | "iac" | "dockerfile" | "ci" | "suppression" | "dast" | "cloud" | "ai" | "model";
 
 export type TargetKind = "source" | "image" | "web" | "llm" | "k8s" | "cloud";
 /** passive sends nothing to a live system; light sends normal requests; intrusive sends attacks. */
@@ -42,6 +42,10 @@ export interface Finding {
   endLine?: number;
   package?: { name: string; version: string; ecosystem: string; fixed?: string };
   aliases?: string[];
+  /** On CISA's Known Exploited Vulnerabilities list. */
+  kev?: boolean;
+  /** EPSS: estimated chance of exploitation in the next 30 days, 0 to 1. */
+  epss?: number;
   /** Why the finding was ranked down: test code, vendored code, development dependency. */
   context?: string;
 }
@@ -106,6 +110,8 @@ export interface ToolAdapter {
   /** Result file inside /out. When stdout is true, stdout is saved there. */
   output: string;
   stdout?: boolean;
+  /** The result file is a CycloneDX SBOM, kept with the run. */
+  sbom?: boolean;
   parse(raw: string, exitCode: number): ParseResult;
 }
 
@@ -136,4 +142,6 @@ export interface Plan {
   steps: PlanStep[];
   /** Things found in the target that nothing in this version scans. */
   uncovered: string[];
+  /** Which exploit data ranked this run. */
+  intel?: { kevVersion: string; epssModel: string; epssDate: string };
 }

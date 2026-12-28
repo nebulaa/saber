@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { isActive, type Decision } from "../../../packages/core/gate.ts";
+import { groupDependencies, type PackageGroup } from "../../../packages/core/group.ts";
 import type { Run, Verdict } from "../../../packages/core/store.ts";
 import { SEVERITIES, type Finding, type Severity } from "../../../packages/core/types.ts";
 
@@ -9,7 +11,14 @@ export const PAGE_SIZE = 50;
 export const VERDICTS = ["true_positive", "false_positive", "needs_review", "none"];
 
 export type Counts = Record<Severity, number>;
-export type Row = Finding & { verdict?: string };
+export type Row = Finding & { verdict?: string; decision?: Decision };
+
+export interface DependencyRow extends PackageGroup {
+  /** Unique active decisions on advisories in this package. */
+  decisions: Decision[];
+  /** Advisories in the group that have an active decision. */
+  decided: number;
+}
 
 // Control and bidirectional-override characters could disguise what a finding says.
 const UNSAFE = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
@@ -37,6 +46,34 @@ const toRun = (r: Record<string, unknown>): Run => ({
 });
 
 export const zero = () => Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Counts;
+
+function asDecision(s: unknown): Decision | undefined {
+  const d = parse<Partial<Decision>>(s);
+  if (!d || typeof d !== "object") return;
+  if (d.kind !== "accepted" && d.kind !== "false_positive" && d.kind !== "revoked") return;
+  if (typeof d.reason !== "string" || typeof d.by !== "string" || typeof d.at !== "string") return;
+  if (d.expires !== undefined && typeof d.expires !== "string") return;
+  return { kind: d.kind, reason: d.reason, by: d.by, at: d.at, expires: d.expires };
+}
+
+/**
+ * Latest decision per fingerprint, and only while it still applies.
+ * Databases written before decisions existed have no such table, and this connection cannot create one.
+ */
+function activeDecisions(db: DatabaseSync, target: string): Map<string, Decision> {
+  const out = new Map<string, Decision>();
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'decisions'").get()) return out;
+  const latest = new Map<string, Decision | undefined>();
+  for (const r of db.prepare("SELECT fingerprint, data FROM decisions WHERE target = ? ORDER BY id").all(target))
+    latest.set(String(r.fingerprint), asDecision(r.data));
+  for (const [fp, d] of latest) if (isActive(d)) out.set(clean(fp), d);
+  return out;
+}
+
+const targetOf = (db: DatabaseSync, runId: number) => {
+  const row = db.prepare("SELECT target FROM runs WHERE id = ?").get(runId);
+  return row ? String(row.target) : "";
+};
 
 export function runs(): (Run & { counts: Counts })[] {
   return read([], (db) => {
@@ -105,27 +142,59 @@ export function findings(runId: number, f: Filter): { rows: Row[]; total: number
     args.unshift(runId);
     const total = Number(db.prepare(`SELECT count(*) n ${from}`).get(...args)!.n);
     const page = Math.min(f.page, Math.max(1, Math.ceil(total / PAGE_SIZE)));
-    const order = `CASE ${field("severity")} ${SEVERITIES.map((s, i) => `WHEN '${s}' THEN ${i}`).join(" ")} ELSE 9 END, f.rowid`;
+    // Known-exploited first, then severity, then EPSS — the same order a scan stores.
+    const order = [
+      `CASE WHEN json_type(f.data, '$.kev') = 'true' THEN 0 ELSE 1 END`,
+      `CASE ${field("severity")} ${SEVERITIES.map((s, i) => `WHEN '${s}' THEN ${i}`).join(" ")} ELSE 9 END`,
+      `COALESCE(${field("epss")}, 0) DESC`,
+      "f.rowid",
+    ].join(", ");
+    const decisions = activeDecisions(db, targetOf(db, runId));
     const rows = db
       .prepare(`SELECT f.data, json_extract(v.data, '$.verdict') verdict ${from} ORDER BY ${order} LIMIT ? OFFSET ?`)
       .all(...args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-      .map((r) => ({ ...parse<Finding>(r.data), verdict: r.verdict ? clean(String(r.verdict)) : undefined }));
+      .map((r) => {
+        const finding = parse<Finding>(r.data);
+        const decision = decisions.get(finding.fingerprint);
+        return { ...finding, verdict: r.verdict ? clean(String(r.verdict)) : undefined, ...(decision ? { decision } : {}) };
+      });
     return { rows, total, page };
   });
 }
 
-export function finding(runId: number, fingerprint: string): { finding: Finding; verdicts: Verdict[] } | undefined {
+export function finding(runId: number, fingerprint: string): { finding: Finding; verdicts: Verdict[]; decision?: Decision } | undefined {
   return read(undefined, (db) => {
     const row = db.prepare("SELECT data FROM findings WHERE run_id = ? AND fingerprint = ?").get(runId, fingerprint);
     if (!row) return;
     const verdicts = db.prepare("SELECT data FROM verdicts WHERE run_id = ? AND fingerprint = ? ORDER BY id DESC").all(runId, fingerprint);
-    return { finding: parse<Finding>(row.data), verdicts: verdicts.map((v) => parse<Verdict>(v.data)) };
+    const found = parse<Finding>(row.data);
+    const decision = activeDecisions(db, targetOf(db, runId)).get(found.fingerprint);
+    return { finding: found, verdicts: verdicts.map((v) => parse<Verdict>(v.data)), ...(decision ? { decision } : {}) };
   });
 }
 
-export function dependencies(runId: number): Finding[] {
-  return read([], (db) =>
-    db.prepare("SELECT data FROM findings WHERE run_id = ? AND json_extract(data, '$.category') = 'dependency' ORDER BY rowid")
+function uniqueDecisions(items: Decision[]): Decision[] {
+  const seen = new Set<string>();
+  const out: Decision[] = [];
+  for (const d of items) {
+    const key = `${d.kind}\0${d.by}\0${d.reason}\0${d.expires ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(d);
+  }
+  return out;
+}
+
+export function dependencies(runId: number): DependencyRow[] {
+  return read([], (db) => {
+    const findings = db
+      .prepare("SELECT data FROM findings WHERE run_id = ? AND json_extract(data, '$.category') = 'dependency' ORDER BY rowid")
       .all(runId)
-      .map((r) => parse<Finding>(r.data)));
+      .map((r) => parse<Finding>(r.data));
+    const decisions = activeDecisions(db, targetOf(db, runId));
+    return groupDependencies(findings).map((g) => {
+      const matched = findings.filter((f) => f.package?.name === g.name && f.package.version === g.version && f.path === g.path && decisions.has(f.fingerprint));
+      return { ...g, decisions: uniqueDecisions(matched.map((f) => decisions.get(f.fingerprint)!)), decided: matched.length };
+    });
+  });
 }

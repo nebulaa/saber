@@ -56,7 +56,7 @@ export function dockerArgs(t: ToolAdapter, step: PlanStep, ctx: ToolContext, loc
 /** Run one planned step. Anything unexpected is `failed`, never an empty success. */
 export async function runTool(
   t: ToolAdapter, step: PlanStep, ctx: ToolContext, lock: Lock, work: { src: string; out: string; shared?: string },
-): Promise<{ run: ToolRun; findings: RawFinding[] }> {
+): Promise<{ run: ToolRun; findings: RawFinding[]; sbom?: string }> {
   const started = Date.now();
   const done = (status: ToolRun["status"], detail?: string, findings: RawFinding[] = []) => ({
     run: { tool: t.id, domain: t.domain, status, detail, findings: findings.length, ms: Date.now() - started } as ToolRun,
@@ -81,10 +81,11 @@ export async function runTool(
   const file = join(out, t.output);
   if (!existsSync(file) || statSync(file).size > MAX_OUTPUT) return done("failed", `no usable output (exit ${res.code})`);
   try {
-    const parsed = t.parse(readFileSync(file, "utf8"), res.code);
+    const raw = readFileSync(file, "utf8");
+    const parsed = t.parse(raw, res.code);
     const result = done(parsed.problems.length ? "partial" : "ran", parsed.problems.join("; ").slice(0, 300) || undefined, parsed.findings);
     if (parsed.problems.length) result.run.problems = createHash("sha256").update(JSON.stringify([...parsed.problems].sort())).digest("hex");
-    return result;
+    return { ...result, sbom: t.sbom ? raw : undefined };
   } catch (e) {
     return done("failed", `could not parse output: ${(e as Error).message}`);
   }

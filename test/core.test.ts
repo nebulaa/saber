@@ -94,8 +94,11 @@ test("two tools on the same weakness become one finding with a stable fingerprin
   assert.equal(one.length, 1);
   assert.deepEqual(one[0].tools, ["x", "y"]);
   assert.equal(one[0].severity, "high");
-  const moved = merge([{ tool: "x", domain: "code", findings: [{ ...f, line: 40 }] }], () => "query(x)");
+  const moved = merge([{ tool: "x", domain: "code", findings: [{ ...f, severity: "high", line: 40 }] }], () => "query(x)");
   assert.equal(moved[0].fingerprint, one[0].fingerprint);
+  // Losing the higher-ranking tool makes it look new, which errs towards failing the gate.
+  const weaker = merge([{ tool: "x", domain: "code", findings: [f] }], () => "query(x)");
+  assert.notEqual(weaker[0].fingerprint, one[0].fingerprint);
 });
 
 test("a live target is not touched without an in-scope authorization", () => {
@@ -117,4 +120,16 @@ test("test code is ranked down but secrets and malicious packages are not", () =
   assert.equal(rankByContext({ ...base, category: "secret" }).severity, "high");
   assert.equal(rankByContext({ ...base, category: "dependency", ruleId: "MAL-2026-1" }).severity, "high");
   assert.equal(rankByContext({ ...base, category: "sast", path: "src/testcode/a.java" }).severity, "high");
+});
+
+test("a workflow named like a scanner config is still scanned", () => {
+  const root = project({ ".github/workflows/zizmor.yaml": "on: push\n", ".github/zizmor.yml": "rules: {}\n" });
+  const dest = mkdtempSync(join(tmpdir(), "saber-snap-"));
+  assert.deepEqual(snapshot(root, walk(root).files, dest).map((d) => d.path), [".github/zizmor.yml"]);
+  assert.equal(existsSync(join(dest, ".github/workflows/zizmor.yaml")), true);
+});
+
+test("underscore-prefixed example folders rank as example code", () => {
+  const f = { fingerprint: "", tools: ["t"], domain: "code" as const, category: "sast" as const, ruleId: "r", title: "t", severity: "high" as const };
+  assert.equal(rankByContext({ ...f, path: "_examples/a/main.go" }).severity, "low");
 });

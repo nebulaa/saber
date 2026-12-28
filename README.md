@@ -102,10 +102,27 @@ flowchart LR
 | `saber review` | the model looks for logic flaws, such as missing authorization |
 | `saber fix [id…] [--pr]` | fixes findings; `--pr` opens a draft PR after you type `yes` |
 | `saber dashboard` | local web UI |
+| `saber accept <id> --reason …` | records a risk decision (`--expires`, `--false-positive`); `saber revoke` undoes it |
+| `saber baseline` | marks a run's findings as known, for `scan --new-only` |
+| `saber report` | HTML report to hand to a customer or auditor |
+| `saber sbom` | CycloneDX list of components |
+| `saber export sarif\|vex` | SARIF for code scanning, or CycloneDX VEX |
 | `saber mcp` | serves results to other apps over [MCP](docs/MCP.md), read-only |
 | `saber doctor` | checks what can run here |
 
 Exit codes: `0` clean, `1` error, `2` findings at or above `--fail-on`, `4` incomplete coverage.
+
+## Gate pull requests
+
+[`action.yml`](action.yml) scans the base and head of a pull request and fails only on new findings. The baseline comes from the base commit, so the change under test cannot supply it. Setup is in [`docs/CI.md`](docs/CI.md).
+
+Locally, `saber baseline` then `saber scan ./app --new-only` does the same. Known-exploited and known-malicious packages fail even when they are in the baseline or below `--fail-on`; only `saber accept` excuses them. If the known-exploited list cannot be loaded or is over a week old, a scan with dependency findings reports incomplete coverage.
+
+## Evidence for audits and customers
+
+Each scan keeps its SBOM and ranks advisories by CISA's known-exploited list and EPSS. Decisions record who accepted what, why and until when. `saber report`, `saber sbom` and `saber export vex` turn that into files you can hand over. This is evidence from automated scanning. It does not make you compliant with SOC 2, ISO 27001 or the EU Cyber Resilience Act, and it is not a penetration test.
+
+Scans also flag copyleft and non-commercial dependency licences. Many lockfiles record no licence; those packages are listed as not covered. `--license-policy <file>` changes what is flagged.
 
 ## Accuracy
 
@@ -141,7 +158,7 @@ Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 
 ## What leaves your machine
 
-- `scan`: package names and versions go to api.osv.dev; vulnerability data and Kubescape policies are downloaded. `--offline` skips tools that need the network.
+- `scan`: package names and versions go to api.osv.dev; vulnerability data, the known-exploited list, EPSS scores and Kubescape policies are downloaded. `--offline` skips tools that need the network.
 - `triage`: code around each finding, and functions it calls, go to your model.
 - `review`: source files that handle input or access control go to your model, up to `--limit` chunks.
 - `fix`: each file being fixed goes to your model in full. `--no-llm` avoids that.
@@ -156,6 +173,7 @@ Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 - Kubernetes API servers on `127.0.0.1` (kind, k3d) and kubeconfigs that call a login plugin do not work.
 - Prowler runs only for user id 1000, and Azure only with service principal variables.
 - Test, example and vendored code is ranked "low", not hidden.
+- Development dependencies in `uv.lock` are not ranked down, because OSV-Scanner does not mark them.
 - Developed on WSL2 with Docker Desktop. The image vulnerability database takes about 4 GB.
 
 ## Project

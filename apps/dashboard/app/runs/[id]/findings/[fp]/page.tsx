@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { finding } from "../../../../../lib/db.ts";
-import { loadRun, RunHeader, Sev, VerdictBadge } from "../../../../../lib/ui.tsx";
+import { epssPct, loadRun, RunHeader, Sev, VerdictBadge } from "../../../../../lib/ui.tsx";
 
 export default async function Detail({ params }: { params: Promise<{ id: string; fp: string }> }) {
   const run = await loadRun(params);
-  const { finding: f, verdicts } = finding(run.id, (await params).fp) ?? notFound();
+  const { finding: f, verdicts, decision } = finding(run.id, (await params).fp) ?? notFound();
   const [v, ...older] = verdicts;
   const fields: [string, string | undefined][] = [
     ["Location", `${f.path}${f.line ? `:${f.line}${f.endLine && f.endLine !== f.line ? `-${f.endLine}` : ""}` : ""}`],
@@ -12,6 +12,8 @@ export default async function Detail({ params }: { params: Promise<{ id: string;
     ["Tools", f.tools.join(", ")],
     ["Category", `${f.category} (${f.domain})`],
     ["CWE", f.cwe],
+    ["Known exploited", f.kev ? "yes, on the CISA list" : undefined],
+    ["EPSS", f.epss !== undefined ? `${epssPct(f.epss)} chance of exploitation in the next 30 days` : undefined],
     ["Package", f.package && `${f.package.name} ${f.package.version} (${f.package.ecosystem})`],
     ["Fixed in", f.package?.fixed],
     ["Aliases", f.aliases?.join(", ")],
@@ -21,12 +23,19 @@ export default async function Detail({ params }: { params: Promise<{ id: string;
   return (
     <>
       <RunHeader run={run} tab="findings" />
-      <h2><Sev s={f.severity} /> <span className="wrap">{f.title}</span></h2>
+      <h2><Sev s={f.severity} /> {f.kev && <span className="badge kev">known exploited</span>} <span className="wrap">{f.title}</span></h2>
       <dl>
         {fields.filter(([, value]) => value).map(([name, value]) => (
           <div key={name} className="contents"><dt>{name}</dt><dd>{value}</dd></div>
         ))}
       </dl>
+      <h2>Decision: {decision ? <span className={`badge d-${decision.kind}`}>{decision.kind === "false_positive" ? "false positive" : "accepted"}</span> : <span className="muted">none active</span>}</h2>
+      {decision ? (
+        <>
+          <p className="muted">By {decision.by}{decision.expires ? `, until ${decision.expires.slice(0, 10)}` : ", no expiry"}. Recorded {decision.at}. This is not a fix.</p>
+          <pre>{decision.reason || "none given"}</pre>
+        </>
+      ) : <p className="muted">No active decision.</p>}
       <h2>Verdict: <VerdictBadge v={v?.verdict} /></h2>
       {v ? (
         <>
