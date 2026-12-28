@@ -54,8 +54,8 @@ export function RunHeader({ run, tab }: { run: Run; tab: "overview" | "findings"
   const tabs = { overview: base, findings: `${base}/findings`, dependencies: `${base}/dependencies` };
   return (
     <>
-      <h1>Run {run.id}</h1>
-      <p className="muted wrap">{run.target} · {run.startedAt} · plan {run.plan.hash}</p>
+      <h1>{run.target.split("/").at(-1) || run.target}</h1>
+      <p className="muted wrap">Run {run.id} of {run.target}, {run.startedAt}, plan {run.plan.hash}</p>
       <p className="muted wrap">{intelLine(run)}</p>
       <nav className="tabs">
         {Object.entries(tabs).map(([name, href]) => (

@@ -41,7 +41,7 @@ saber accept <id> --reason <r>   accept a finding's risk (--expires 90d; --false
 saber revoke <id> --reason <r>   undo a decision
 saber baseline [--out <file>]    mark a run's findings as known, for --new-only
 saber fix [id...] [--pr]         fix findings on a new branch; --pr opens a draft PR
-saber dashboard                  local web UI for results (read-only)
+saber dashboard [dir]            what to fix in this repository, in a local web UI (read-only)
 saber mcp --target <t> | --all   serve results to other apps over MCP (stdio, read-only)
 saber tools pull [group...]      download pinned scanners and rules (core image web ai cloud)
 saber doctor                     check what can run here
@@ -316,7 +316,7 @@ async function main(): Promise<number> {
     case "dashboard": {
       const port = Number(opt.port);
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be between 1 and 65535");
-      return dashboard(port);
+      return dashboard(port, arg);
     }
     case "mcp": {
       // No default: whoever connects an app decides what it can read.

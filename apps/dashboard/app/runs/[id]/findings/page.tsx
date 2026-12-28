@@ -50,8 +50,8 @@ export default async function Findings({ params, searchParams }: { params: Promi
                   <a href={`${base}/${encodeURIComponent(f.fingerprint)}`}>{f.title.slice(0, 200) || f.ruleId}</a>
                   <div className="muted">{f.ruleId} · {f.tools.join(" + ")}</div>
                 </td>
-                <td>{f.path}{f.line ? `:${f.line}` : ""}{f.context && <div className="muted">{f.context}</div>}</td>
-                <td>{f.category}</td>
+                <td className="path">{f.path}{f.line ? `:${f.line}` : ""}{f.context && <div className="muted">{f.context}</div>}</td>
+                <td className="whole">{f.category}</td>
                 <td>{f.decision ? <DecisionNote d={f.decision} compact /> : <span className="muted">—</span>}</td>
                 <td><VerdictBadge v={f.verdict} /></td>
               </tr>

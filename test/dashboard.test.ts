@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { toWork } from "../apps/dashboard/lib/actions.ts";
+import { assessed, latestRun, type Assessed } from "../apps/dashboard/lib/db.ts";
+import { scopeOf } from "../packages/cli/dashboard.ts";
+import { openStore } from "../packages/core/store.ts";
+import type { Finding, Plan } from "../packages/core/types.ts";
+
+process.env.SABER_HOME = mkdtempSync(join(tmpdir(), "saber-dash-"));
+
+let n = 0;
+const finding = (over: Partial<Assessed> = {}): Assessed => ({
+  fingerprint: (++n).toString(16).padStart(16, "0"), tools: ["opengrep"], domain: "code", category: "sast", ruleId: "r", title: "t", severity: "high", path: "a.py", line: 1, isNew: false, ...over,
+});
+const advisory = (fixed: string | undefined, over: Partial<Assessed> = {}) =>
+  finding({ category: "dependency", path: "requirements.txt", line: undefined, package: { name: "lib", version: "1.0", ecosystem: "PyPI", fixed }, ...over });
+
+test("the scope is the directory and its parents up to the repository root", () => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "saber-scope-")));
+  const inner = join(top, "repo/src/deep");
+  mkdirSync(inner, { recursive: true });
+  assert.deepEqual(scopeOf(inner), [inner], "outside a repository, only the directory itself");
+  mkdirSync(join(top, "repo/.git"));
+  assert.deepEqual(scopeOf(inner), [inner, join(top, "repo/src"), join(top, "repo")]);
+});
+
+test("only the scoped target's latest run is chosen, nearest directory first", () => {
+  const store = openStore();
+  const plan: Plan = { hash: "h", steps: [], uncovered: [] };
+  const plain = ({ isNew: _, ...f }: Assessed): Finding => f;
+  const old = plain(finding());
+  store.saveRun("/repo", "2026-01-01T00:00:00Z", plan, [], [old]);
+  const repo = store.saveRun("/repo", "2026-01-02T00:00:00Z", plan, [], [old, plain(finding({ fingerprint: "ff" }))]);
+  const sub = store.saveRun("/repo/sub", "2026-01-03T00:00:00Z", plan, [], []);
+  store.saveRun("/elsewhere", "2026-01-04T00:00:00Z", plan, [], []);
+  assert.equal(latestRun(["/repo/other", "/repo"])?.id, repo);
+  assert.equal(latestRun(["/repo/sub", "/repo"])?.id, sub);
+  assert.equal(latestRun(["/unscanned"]), undefined);
+  assert.deepEqual(assessed(repo).map((f) => f.isNew), [false, true]);
+});
+
+test("noise is left out and counted, but known-exploited and malicious packages never are", () => {
+  const decision = { kind: "accepted" as const, reason: "r", by: "ada", at: "2026-01-01" };
+  const work = toWork([
+    finding(),
+    finding({ severity: "low" }),
+    finding({ severity: "low", context: "test code" }),
+    finding({ verdict: "false_positive" }),
+    finding({ decision }),
+    advisory("2", { severity: "low", context: "test code", kev: true }),
+    advisory("2", { severity: "low", ruleId: "MAL-1", package: { name: "evil", version: "1", ecosystem: "npm" } }),
+  ], 7, "/repo");
+  assert.deepEqual(work.actions.map((a) => a.title), ["Upgrade lib to 2", "Remove evil 1: known malicious", "t"]);
+  assert.equal(work.hidden.reduce((sum, h) => sum + h.count, 0), 4);
+  assert.equal(work.total, 7);
+});
+
+test("findings with one remedy become one action", () => {
+  const { actions } = toWork([
+    finding({ cwe: "CWE-89", ruleId: "x" }), finding({ cwe: "CWE-89", ruleId: "y", path: "b.py", severity: "critical" }),
+    advisory("1.5"), advisory("1.10"), advisory("3", { severity: "low" }),
+  ], 7, "/repo");
+  assert.deepEqual(actions.map((a) => [a.title, a.places.length]), [["Use parameters in SQL queries", 2], ["Upgrade lib to 3", 2]]);
+});
+
+test("commands are offered only where saber fix can act, and only with safe ids", () => {
+  const command = (f: Assessed, target = "/repo") => toWork([f], 7, target).actions[0].command;
+  assert.equal(command(finding({ fingerprint: "00000000000000aa" })), "saber fix --run 7 00000000000000aa");
+  assert.equal(command(finding({ fingerprint: "a; rm -rf ~" })), undefined);
+  assert.equal(command(finding(), "image:x"), undefined);
+  assert.equal(command(finding({ category: "secret" })), undefined);
+  assert.equal(command(advisory("2", { path: "package-lock.json" })), undefined);
+  assert.match(command(advisory("2"))!, /^saber fix --run 7 [0-9a-f]{16}$/);
+});
