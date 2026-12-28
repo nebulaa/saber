@@ -5,7 +5,7 @@ import { detect } from "./detect.ts";
 import { enrich, loadIntel } from "./intel.ts";
 import { snapshot, walk } from "./files.ts";
 import { merge, rank } from "./findings.ts";
-import { home, loadLock } from "./lock.ts";
+import { dockerProblem, home, loadLock } from "./lock.ts";
 import { rankByContext } from "./noise.ts";
 import { makePlan } from "./plan.ts";
 import { startRelay } from "./relay.ts";
@@ -46,6 +46,9 @@ export async function scan(
 ): Promise<{ runId: number; target: string; tools: ToolRun[]; findings: Finding[]; oversized: number; virtualenvs: number }> {
   const startedAt = new Date().toISOString();
   const { target, files, lock, ctx, plan, licensePolicy, oversized, virtualenvs } = prepare(tools, input, options);
+  // Without Docker every tool fails. Saving that would replace the latest run with an empty one.
+  const docker = plan.steps.some((s) => s.action === "run") ? dockerProblem() : undefined;
+  if (docker) throw new Error(docker);
   const work = join(home(), "runs", `${startedAt.replace(/[:.]/g, "-")}-${process.pid}`);
   const dirs = { src: join(work, "src"), out: join(work, "out"), shared: join(work, "shared") };
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });

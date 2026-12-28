@@ -13,7 +13,7 @@ import { triageable, triageFinding } from "../agent/triage.ts";
 import { walk } from "../core/files.ts";
 import { merge, rank } from "../core/findings.ts";
 import { groupDependencies } from "../core/group.ts";
-import { assetProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
+import { assetProblem, dockerProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
 import { prepare, scan, targetKey } from "../core/scan.ts";
 import { loadView } from "../core/view.ts";
 import { toHtml } from "../export/report.ts";
@@ -349,15 +349,17 @@ async function main(): Promise<number> {
           return `${cmd} is not available`;
         }
       };
-      check("docker", has("docker", "info"));
+      const docker = dockerProblem();
+      check("docker", docker);
       check("git", has("git", "--version"));
       check("opencode (triage only)", has("opencode", "--version"));
-      for (const [key, ref] of Object.entries(lock.images)) check(`image ${key}`, imageProblem(ref));
+      if (docker) out(`  --   ${Object.keys(lock.images).length} images not checked: Docker is needed`);
+      else for (const [key, ref] of Object.entries(lock.images)) check(`image ${key}`, imageProblem(ref));
       for (const key of [...Object.keys(lock.files), ...Object.keys(lock.repos)]) check(`asset ${key}`, assetProblem(key, lock));
       return bad ? 1 : 0;
     }
     default:
-      throw new Error(`unknown command: ${command}\n${USAGE}`);
+      throw new Error(`unknown command: ${command}; run \`saber help\` for the list`);
   }
 }
 
