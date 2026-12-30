@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Run } from "../../../../packages/core/store.ts";
 import type { Action, Kind, Work } from "../../lib/actions.ts";
-import { ago, Command, Coverage, Fix, Hidden, Nothing, Places, Tags, urgent, Where } from "./parts.tsx";
+import { ago, Command, Fix, Hidden, Nothing, Places, Tags, urgent, Where } from "./parts.tsx";
 import { Sev } from "../../lib/ui.tsx";
 import { Panel } from "./panel.tsx";
 
@@ -31,7 +31,6 @@ export function Lanes({ run, name, work, item }: { run: Run; name: string; work:
       <div>
         <h1>{name}</h1>
         <p className="lead">{now ? `${now} to fix now` : "Nothing urgent"}{later > 0 && `, ${later} ${now ? "after that" : "to fix"}`}. Scanned {ago(run.startedAt)}.</p>
-        <Coverage run={run} />
         {actions.length > 1 && (
           <section className="start" aria-label="Start here">
             <div>

@@ -71,9 +71,6 @@ main { width: 100%; max-width: 1280px; padding: 40px 32px 96px; }
 .lead { font-size: 16px; color: var(--steel); margin: 8px 0 0; overflow-wrap: anywhere; }
 .meta { font-size: 13px; color: var(--steel); margin: 8px 0 0; overflow-wrap: anywhere; }
 .notice { border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 8%, transparent); border-radius: 12px; padding: 14px 20px; margin: 24px 0; }
-main > .notice:first-child { margin-top: 0; }
-.notice p { margin: 0; }
-.notice ul { margin: 4px 0 8px; padding-left: 20px; overflow-wrap: anywhere; }
 
 /* badges: the colour class sets the text, the tint follows it */
 .badge { display: inline-block; font-size: 13px; line-height: 1.4; font-weight: 600; white-space: nowrap; border-radius: 6px; padding: 2px 8px; background: color-mix(in srgb, currentColor 11%, transparent); }

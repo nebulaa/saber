@@ -65,11 +65,6 @@ export function RunPage({ run, tab, titled = false, children }: { run: Run; tab:
           <p className="meta"><span className="mono">{run.target}</span>, {run.startedAt}, plan <span className="mono">{run.plan.hash}</span>. {intelLine(run)}</p>
         </>
       )}
-      {(incomplete(run.tools) || run.plan.uncovered.length > 0) && (
-        <p className="notice">
-          Coverage is incomplete: an absence of findings does not mean the target is clean. <a href={`/runs/${run.id}#coverage`}>See what did not run</a>
-        </p>
-      )}
       {children}
     </Shell>
   );

@@ -68,20 +68,6 @@ export function Places({ a, run, max = 8 }: { a: Action; run: Run; max?: number 
   );
 }
 
-/** Never let an empty list read as a clean bill of health. */
-export function Coverage({ run }: { run: Run }) {
-  const { ran, unfinished, gaps } = coverage(run);
-  if (ran && !unfinished && !gaps.length) return null;
-  return (
-    <div className="notice">
-      {!ran && <p>No check ran on this target.</p>}
-      {unfinished > 0 && <p>{plural(unfinished, "check")} did not finish.</p>}
-      {gaps.length > 0 && <><p>Not covered:</p><ul>{gaps.map((g) => <li key={g}>{g}</li>)}</ul></>}
-      <p>This list may be missing something. <a href={`/runs/${run.id}#coverage`}>See what was checked</a></p>
-    </div>
-  );
-}
-
 export function Hidden({ run, work }: { run: Run; work: Work }) {
   const n = work.hidden.reduce((sum, h) => sum + h.count, 0);
   return (
@@ -98,13 +84,13 @@ export function Hidden({ run, work }: { run: Run; work: Work }) {
   );
 }
 
+/** Never let an empty list read as a clean bill of health: the heading says when something was not checked. */
 export function Nothing({ run, work }: { run: Run; work: Work }) {
   const { ran, unfinished, gaps } = coverage(run);
   return (
     <div className="empty">
       <h1>{!ran ? "Nothing was checked" : unfinished || gaps.length ? "Nothing to fix in what was checked" : "Nothing needs fixing"}</h1>
       <p className="lead">Scanned {ago(run.startedAt)}.</p>
-      <Coverage run={run} />
       <Hidden run={run} work={work} />
     </div>
   );
