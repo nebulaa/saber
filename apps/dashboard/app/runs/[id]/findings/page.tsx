@@ -27,13 +27,13 @@ export default async function Findings({ params, searchParams }: { params: Promi
   return (
     <>
       <RunHeader run={run} tab="findings" />
-      <form action={base} method="get">
-        <input type="search" name="q" defaultValue={filter.q} placeholder="title, path, rule, CWE, package or fingerprint" aria-label="search" />
-        <Select name="severity" value={filter.severity} all="any severity" options={SEVERITIES} />
-        <Select name="category" value={filter.category} all="any category" options={categories(run.id)} />
-        <Select name="verdict" value={filter.verdict} all="any verdict" options={VERDICTS} />
-        <button type="submit">Filter</button>
-        <a href={base}>clear</a>
+      <form className="filter" action={base} method="get">
+        <input type="search" name="q" defaultValue={filter.q} placeholder="Title, path, rule, CWE, package or fingerprint" aria-label="search" />
+        <Select name="severity" value={filter.severity} all="Any severity" options={SEVERITIES} />
+        <Select name="category" value={filter.category} all="Any category" options={categories(run.id)} />
+        <Select name="verdict" value={filter.verdict} all="Any verdict" options={VERDICTS} />
+        <button className="pill primary" type="submit">Filter</button>
+        <a className="pill" href={base}>Clear</a>
       </form>
       <p className="muted">{total} finding(s), known-exploited first</p>
       <div className="scroll">
@@ -46,14 +46,14 @@ export default async function Findings({ params, searchParams }: { params: Promi
                   <Sev s={f.severity} />
                   <ExploitMarks kev={f.kev} epss={f.epss} />
                 </td>
-                <td>
+                <td className="title">
                   <a href={`${base}/${encodeURIComponent(f.fingerprint)}`}>{f.title.slice(0, 200) || f.ruleId}</a>
-                  <div className="muted">{f.ruleId} · {f.tools.join(" + ")}</div>
+                  <div className="muted"><span className="mono">{f.ruleId}</span> from {f.tools.join(" and ")}</div>
                 </td>
-                <td className="path">{f.path}{f.line ? `:${f.line}` : ""}{f.context && <div className="muted">{f.context}</div>}</td>
+                <td className="path"><span className="mono">{f.path}{f.line ? `:${f.line}` : ""}</span>{f.context && <div className="muted">{f.context}</div>}</td>
                 <td className="whole">{f.category}</td>
                 <td>{f.decision ? <DecisionNote d={f.decision} compact /> : <span className="muted">—</span>}</td>
-                <td><VerdictBadge v={f.verdict} /></td>
+                <td className="whole"><VerdictBadge v={f.verdict} /></td>
               </tr>
             ))}
           </tbody>

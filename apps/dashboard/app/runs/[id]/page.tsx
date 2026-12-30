@@ -1,6 +1,6 @@
 import { SEVERITIES, type Severity, type ToolStatus } from "../../../../../packages/core/types.ts";
 import { summary } from "../../../lib/db.ts";
-import { loadRun, RunHeader } from "../../../lib/ui.tsx";
+import { label, loadRun, RunHeader } from "../../../lib/ui.tsx";
 
 const ORDER: (ToolStatus | "not-covered")[] = ["failed", "partial", "skipped", "not-covered", "ran", "not-applicable"];
 
@@ -30,9 +30,9 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           <tbody>
             {coverage.map((c, i) => (
               <tr key={i}>
-                <td><span className={`badge s-${c.status}`}>{c.status.replace("-", " ")}</span></td>
-                <td>{c.tool}</td>
-                <td>{c.domain}</td>
+                <td className="whole"><span className={`badge s-${c.status}`}>{c.status.replace("-", " ")}</span></td>
+                <td className="mono whole">{c.tool}</td>
+                <td className="whole">{c.domain}</td>
                 <td>{c.detail}</td>
               </tr>
             ))}
@@ -45,7 +45,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           <thead>
             <tr>
               <th>Domain</th>
-              {SEVERITIES.map((s) => <th key={s} className="num">{s}</th>)}
+              {SEVERITIES.map((s) => <th key={s} className="num">{label(s)}</th>)}
               <th className="num">Total</th>
             </tr>
           </thead>

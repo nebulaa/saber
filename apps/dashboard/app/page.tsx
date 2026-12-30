@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import { toWork } from "../lib/actions.ts";
 import { assessed, latestRun } from "../lib/db.ts";
 import { one, type Query } from "../lib/ui.tsx";
+import { Command } from "./_home/parts.tsx";
 import { Lanes } from "./_home/lanes.tsx";
 import "./_home/home.css";
 
@@ -23,7 +24,7 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
       <div className="empty">
         <h1>{dirs[0] ? `${basename(dirs[0]) || dirs[0]} has not been scanned` : "No repository selected"}</h1>
         <p>Scan it, then reload this page.</p>
-        <pre>saber scan .</pre>
+        <Command text="saber scan ." />
         <p><a href="/runs">See scans of other targets</a></p>
       </div>
     );

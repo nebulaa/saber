@@ -10,6 +10,8 @@ export type Query = Promise<Record<string, string | string[] | undefined>>;
 export const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 200) : "");
 export const pageNumber = (v: string | string[] | undefined) => Math.max(1, Math.min(1e6, Math.trunc(Number(one(v))) || 1));
 
+export const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export const incomplete = (tools: ToolRun[]) => tools.some((t) => ["failed", "partial", "skipped"].includes(t.status));
 
 export async function loadRun(params: Promise<{ id: string }>): Promise<Run> {
@@ -55,32 +57,31 @@ export function RunHeader({ run, tab }: { run: Run; tab: "overview" | "findings"
   return (
     <>
       <h1>{run.target.split("/").at(-1) || run.target}</h1>
-      <p className="muted wrap">Run {run.id} of {run.target}, {run.startedAt}, plan {run.plan.hash}</p>
-      <p className="muted wrap">{intelLine(run)}</p>
-      <nav className="tabs">
+      <p className="meta">Run {run.id} of <span className="mono">{run.target}</span>, {run.startedAt}, plan <span className="mono">{run.plan.hash}</span></p>
+      <p className="meta">{intelLine(run)}</p>
+      <nav className="tabs" aria-label="Run">
         {Object.entries(tabs).map(([name, href]) => (
-          <a key={name} href={href} aria-current={name === tab ? "page" : undefined}>{name}</a>
+          <a key={name} href={href} aria-current={name === tab ? "page" : undefined}>{label(name)}</a>
         ))}
       </nav>
-      {(incomplete(run.tools) || run.plan.uncovered.length > 0) && (
-        <p className="warn">
-          Coverage is incomplete: an absence of findings does not mean the target is clean. <a href={`${base}#coverage`}>See what did not run.</a>
-        </p>
-      )}
     </>
   );
 }
+
+export const CodeBlock = ({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) => (
+  <div className="code"><div className="code-head"><span>{label}</span>{action}</div><pre>{children}</pre></div>
+);
 
 export function Pager({ page, total, size, href }: { page: number; total: number; size: number; href: (page: number) => string }) {
   const pages = Math.max(1, Math.ceil(total / size));
   const link = (to: number, label: ReactNode) => (to >= 1 && to <= pages && to !== page ? <a href={href(to)}>{label}</a> : <span className="muted">{label}</span>);
   return (
-    <nav className="pager">
-      {link(1, "« first")}
-      {link(page - 1, "‹ previous")}
-      <span>page {page} of {pages}</span>
-      {link(page + 1, "next ›")}
-      {link(pages, "last »")}
+    <nav className="pager" aria-label="Pages">
+      {link(1, "First")}
+      {link(page - 1, "Previous")}
+      <span>Page {page} of {pages}</span>
+      {link(page + 1, "Next")}
+      {link(pages, "Last")}
     </nav>
   );
 }

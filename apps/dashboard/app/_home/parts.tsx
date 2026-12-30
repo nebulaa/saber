@@ -1,6 +1,6 @@
 import type { Run } from "../../../../packages/core/store.ts";
 import { coverage, MAX_IDS, type Action, type Work } from "../../lib/actions.ts";
-import { epssPct } from "../../lib/ui.tsx";
+import { CodeBlock, epssPct, Sev } from "../../lib/ui.tsx";
 import { Copy } from "./copy.tsx";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
@@ -20,26 +20,25 @@ export const spot = (p: Action["places"][number]) => `${p.path}${p.line ? `:${p.
 export const pkg = (p: Action["places"][number]) => (p.package ? `${p.package.name} ${p.package.version}` : spot(p));
 export const unit = (a: Action) =>
   a.kind === "dependencies" ? plural(a.places.length, "advisory", "advisories") : plural(a.places.length, a.kind === "licences" ? "package" : "place");
-export const where = (a: Action) => {
-  if (a.kind === "dependencies") return `${a.places[0].path}, ${unit(a)}`;
+export function Where({ a }: { a: Action }) {
+  const [p] = a.places;
+  if (a.kind === "dependencies") return <>{unit(a)} in <code>{p.path}</code></>;
   if (a.places.length > 1) return unit(a);
-  return a.kind === "licences" ? `${pkg(a.places[0])} in ${a.places[0].path}` : spot(a.places[0]);
-};
-
-export const Dot = ({ a }: { a: Action }) => <span className={`dot dot-${a.severity}`} aria-hidden="true" />;
+  return a.kind === "licences" ? <><code>{pkg(p)}</code> in <code>{p.path}</code></> : <code>{spot(p)}</code>;
+}
 
 export function Tags({ a }: { a: Action }) {
   return (
     <span className="tags">
-      <span className={`sev-${a.severity}`}>{a.severity}</span>
-      {a.kev && <span className="kev">known exploited</span>}
+      <Sev s={a.severity} />
+      {a.kev && <span className="badge kev">known exploited</span>}
       {a.epss !== undefined && a.epss >= 0.01 && <span title="EPSS: estimated chance of exploitation in the next 30 days">{epssPct(a.epss)} exploit chance</span>}
       {a.isNew && <span>new in this scan</span>}
     </span>
   );
 }
 
-export const Command = ({ text }: { text: string }) => <div className="command"><code>{text}</code><Copy text={text} /></div>;
+export const Command = ({ text }: { text: string }) => <CodeBlock label="Terminal" action={<Copy text={text} />}>{text}</CodeBlock>;
 
 export function Fix({ a }: { a: Action }) {
   if (!a.command) return null;
@@ -69,20 +68,6 @@ export function Places({ a, run, max = 8 }: { a: Action; run: Run; max?: number 
   );
 }
 
-/** Never let an empty list read as a clean bill of health. */
-export function Coverage({ run }: { run: Run }) {
-  const { ran, unfinished, gaps } = coverage(run);
-  if (ran && !unfinished && !gaps.length) return null;
-  return (
-    <div className="gap">
-      {!ran && <p>No check ran on this target.</p>}
-      {unfinished > 0 && <p>{plural(unfinished, "check")} did not finish.</p>}
-      {gaps.length > 0 && <><p>Not covered:</p><ul>{gaps.map((g) => <li key={g}>{g}</li>)}</ul></>}
-      <p>This list may be missing something. <a href={`/runs/${run.id}#coverage`}>See what was checked</a></p>
-    </div>
-  );
-}
-
 export function Hidden({ run, work }: { run: Run; work: Work }) {
   const n = work.hidden.reduce((sum, h) => sum + h.count, 0);
   return (
@@ -99,13 +84,13 @@ export function Hidden({ run, work }: { run: Run; work: Work }) {
   );
 }
 
+/** Never let an empty list read as a clean bill of health: the heading says when something was not checked. */
 export function Nothing({ run, work }: { run: Run; work: Work }) {
   const { ran, unfinished, gaps } = coverage(run);
   return (
     <div className="empty">
       <h1>{!ran ? "Nothing was checked" : unfinished || gaps.length ? "Nothing to fix in what was checked" : "Nothing needs fixing"}</h1>
-      <p>Scanned {ago(run.startedAt)}.</p>
-      <Coverage run={run} />
+      <p className="lead">Scanned {ago(run.startedAt)}.</p>
       <Hidden run={run} work={work} />
     </div>
   );

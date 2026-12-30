@@ -21,10 +21,10 @@ export default async function Dependencies({ params, searchParams }: { params: P
                   <ExploitMarks kev={g.kev} epss={g.epss} />
                 </td>
                 <td>
-                  <a href={`/runs/${run.id}/findings?${new URLSearchParams({ category: "dependency", q: g.name })}`}>{g.name}</a> {g.version}
+                  <a className="name" href={`/runs/${run.id}/findings?${new URLSearchParams({ category: "dependency", q: g.name })}`}>{g.name}</a> {g.version}
                   <div className="muted">{g.ecosystem}</div>
                 </td>
-                <td>{g.path}{g.context && <div className="muted">{g.context}</div>}</td>
+                <td><span className="mono">{g.path}</span>{g.context && <div className="muted">{g.context}</div>}</td>
                 <td className="num">{g.count}</td>
                 <td>{g.example}</td>
                 <td>{g.fixed ? `${g.fixed} or later` : <span className="muted">no fix listed</span>}</td>
