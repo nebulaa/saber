@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Run } from "../../../../packages/core/store.ts";
 import type { Action, Kind, Work } from "../../lib/actions.ts";
-import { ago, Command, Coverage, Dot, Fix, Hidden, Nothing, Places, Tags, urgent, where } from "./parts.tsx";
+import { ago, Command, Coverage, Fix, Hidden, Nothing, Places, Tags, urgent, Where } from "./parts.tsx";
+import { Sev } from "../../lib/ui.tsx";
 import { Panel } from "./panel.tsx";
 
 const LANES: [kind: Kind, title: string, about: string, none: string][] = [
@@ -23,33 +24,48 @@ export function Lanes({ run, name, work, item }: { run: Run; name: string; work:
   const open = actions.find((a) => a.id === item);
   const lanes = LANES.map(([kind, title, about, none]) => ({ kind, title, about, none, list: actions.filter((a) => a.kind === kind) }));
   const idle = lanes.filter((l) => !l.list.length).map((l) => l.none);
+  const shown = lanes.filter((l) => l.list.length);
+  const first = actions[0];
   return (
-    <div className="lanes-page">
-      <div className="lanes-head">
-        <div>
-          <h1>{name}</h1>
-          <p>{now ? `${now} to fix now` : "Nothing urgent"}{later > 0 && `, ${later} ${now ? "after that" : "to fix"}`}. Scanned {ago(run.startedAt)}.</p>
-        </div>
-        {actions.length > 1 && <p className="first">Start with <Link href={href(actions[0].id)} scroll={false} prefetch={false}>{actions[0].title}</Link></p>}
-      </div>
-      <Coverage run={run} />
-      <div className="lanes">
-        {lanes.filter((l) => l.list.length).map((l) => (
-          <section key={l.kind}>
+    <div className="home">
+      <div>
+        <h1>{name}</h1>
+        <p className="lead">{now ? `${now} to fix now` : "Nothing urgent"}{later > 0 && `, ${later} ${now ? "after that" : "to fix"}`}. Scanned {ago(run.startedAt)}.</p>
+        <Coverage run={run} />
+        {actions.length > 1 && (
+          <section className="start" aria-label="Start here">
+            <div>
+              <p>Start here</p>
+              <h2>{first.title}</h2>
+              <p>{first.step}</p>
+            </div>
+            <Link className="pill primary" href={href(first.id)} scroll={false} prefetch={false}>See the fix</Link>
+          </section>
+        )}
+        {shown.map((l) => (
+          <section key={l.kind} id={l.kind} className="lane">
             <h2>{l.title}<span>{l.list.length}</span></h2>
             <p className="about">{l.about}</p>
-            {l.list.map((a) => (
-              <Link key={a.id} className="card" href={href(a.id)} scroll={false} prefetch={false}>
-                <Dot a={a} />
-                <span><b>{a.title}</b><small><i>{a.kev ? "Known exploited" : a.severity}</i> {where(a)}</small></span>
-              </Link>
-            ))}
+            <ul className="rows">
+              {l.list.map((a) => (
+                <li key={a.id}>
+                  <Link className="row" href={href(a.id)} scroll={false} prefetch={false}>
+                    <span><b>{a.title}</b><small><Where a={a} /></small></span>
+                    {a.kev ? <span className="badge kev">known exploited</span> : <Sev s={a.severity} />}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         ))}
+        {idle.length > 0 && <p className="idle">No {or.format(idle)} made this list.</p>}
+        <Hidden run={run} work={work} />
       </div>
-      {idle.length > 0 && <p className="idle">No {or.format(idle)} made this list.</p>}
-      <Hidden run={run} work={work} />
-      {open && <Panel id={open.id} title={open.title} close="/"><Detail a={open} run={run} /></Panel>}
+      <nav className="toc" aria-label="On this page">
+        <p>On this page</p>
+        <ul>{shown.map((l) => <li key={l.kind}><a href={`#${l.kind}`}>{l.title}<span>{l.list.length}</span></a></li>)}</ul>
+      </nav>
+      {open && <Panel id={open.id} title={open.title} close="/" tags={<Tags a={open} />}><Detail a={open} run={run} /></Panel>}
     </div>
   );
 }
@@ -58,7 +74,6 @@ function Detail({ a, run }: { a: Action; run: Run }) {
   const single = a.places.length === 1 && /^[0-9a-f]+$/.test(a.id);
   return (
     <>
-      <Tags a={a} />
       <h2>{a.title}</h2>
       <p className="step">{a.step}</p>
       <Fix a={a} />

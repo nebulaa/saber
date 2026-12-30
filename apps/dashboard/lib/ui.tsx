@@ -4,11 +4,14 @@ import type { Decision } from "../../../packages/core/gate.ts";
 import type { Run } from "../../../packages/core/store.ts";
 import type { Severity, ToolRun } from "../../../packages/core/types.ts";
 import { run } from "./db.ts";
+import { Shell, targetName } from "./shell.tsx";
 
 export type Query = Promise<Record<string, string | string[] | undefined>>;
 
 export const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 200) : "");
 export const pageNumber = (v: string | string[] | undefined) => Math.max(1, Math.min(1e6, Math.trunc(Number(one(v))) || 1));
+
+export const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const incomplete = (tools: ToolRun[]) => tools.some((t) => ["failed", "partial", "skipped"].includes(t.status));
 
@@ -49,38 +52,43 @@ export function DecisionNote({ d, compact = false }: { d: Decision; compact?: bo
   );
 }
 
-export function RunHeader({ run, tab }: { run: Run; tab: "overview" | "findings" | "dependencies" }) {
-  const base = `/runs/${run.id}`;
-  const tabs = { overview: base, findings: `${base}/findings`, dependencies: `${base}/dependencies` };
+const TITLES = { overview: "Coverage", findings: "Findings", dependencies: "Dependencies" };
+
+/** Frame of a page about one run. A page about something inside the run brings its own title. */
+export function RunPage({ run, tab, titled = false, children }: { run: Run; tab: keyof typeof TITLES; titled?: boolean; children: ReactNode }) {
   return (
-    <>
-      <h1>{run.target.split("/").at(-1) || run.target}</h1>
-      <p className="muted wrap">Run {run.id} of {run.target}, {run.startedAt}, plan {run.plan.hash}</p>
-      <p className="muted wrap">{intelLine(run)}</p>
-      <nav className="tabs">
-        {Object.entries(tabs).map(([name, href]) => (
-          <a key={name} href={href} aria-current={name === tab ? "page" : undefined}>{name}</a>
-        ))}
-      </nav>
+    <Shell run={run} tab={tab}>
+      {!titled && (
+        <>
+          <h1>{TITLES[tab]}</h1>
+          <p className="lead">Run {run.id} of {targetName(run.target)}</p>
+          <p className="meta"><span className="mono">{run.target}</span>, {run.startedAt}, plan <span className="mono">{run.plan.hash}</span>. {intelLine(run)}</p>
+        </>
+      )}
       {(incomplete(run.tools) || run.plan.uncovered.length > 0) && (
-        <p className="warn">
-          Coverage is incomplete: an absence of findings does not mean the target is clean. <a href={`${base}#coverage`}>See what did not run.</a>
+        <p className="notice">
+          Coverage is incomplete: an absence of findings does not mean the target is clean. <a href={`/runs/${run.id}#coverage`}>See what did not run</a>
         </p>
       )}
-    </>
+      {children}
+    </Shell>
   );
 }
+
+export const CodeBlock = ({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) => (
+  <div className="code"><div className="code-head"><span>{label}</span>{action}</div><pre>{children}</pre></div>
+);
 
 export function Pager({ page, total, size, href }: { page: number; total: number; size: number; href: (page: number) => string }) {
   const pages = Math.max(1, Math.ceil(total / size));
   const link = (to: number, label: ReactNode) => (to >= 1 && to <= pages && to !== page ? <a href={href(to)}>{label}</a> : <span className="muted">{label}</span>);
   return (
-    <nav className="pager">
-      {link(1, "« first")}
-      {link(page - 1, "‹ previous")}
-      <span>page {page} of {pages}</span>
-      {link(page + 1, "next ›")}
-      {link(pages, "last »")}
+    <nav className="pager" aria-label="Pages">
+      {link(1, "First")}
+      {link(page - 1, "Previous")}
+      <span>Page {page} of {pages}</span>
+      {link(page + 1, "Next")}
+      {link(pages, "Last")}
     </nav>
   );
 }

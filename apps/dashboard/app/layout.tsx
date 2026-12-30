@@ -10,13 +10,7 @@ export const metadata: Metadata = { title: "Saber dashboard", icons: { icon: log
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <header>
-          <a className="brand" href="/"><img src={logo.src} alt="" width={26} height={26} />Saber</a>
-          <a className="quiet" href="/runs">All targets</a>
-        </header>
-        <main>{children}</main>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }
