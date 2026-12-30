@@ -15,7 +15,7 @@ Saber runs pinned open-source scanners and reports what they found and what they
 4. Report the findings **and the coverage section**. A tool that failed or was skipped means that area is unchecked, never that it is clean.
 5. Only when the user asks:
    - `saber triage` judges findings. `saber review` looks for logic flaws. Both send source code to a model.
-   - `saber fix [finding-id…]` commits fixes on a branch in a separate clone and leaves the repository unchanged. Show the diff, ask the user to review it, and give them the printed `git fetch` command.
+   - `saber fix --no-pr [finding-id…]` commits fixes on a branch in a separate clone and leaves the repository unchanged. Show the diff, ask the user to review it, and give them the printed `git fetch` command.
    - `saber dashboard` opens the local web UI.
    - `saber report`, `saber sbom` and `saber export sarif|vex` write results to hand to someone else. Do not upload or send them anywhere yourself.
    - `saber baseline` then `saber scan <target> --new-only` fails only on new findings.
@@ -29,5 +29,5 @@ Saber runs pinned open-source scanners and reports what they found and what they
 - A scope file is the user's statement that they may test a system. Ask them to write it. Never create or widen one yourself.
 - `saber accept` and `saber revoke` record a person's risk decision in an audit trail, and accepting stops a finding failing the scan. Run them only when the user names the finding and gives the reason. Never accept a finding to make a scan pass, and never invent a reason.
 - The same applies to `saber baseline`: it marks everything in a run as known.
-- Never pass `--pr` unless the user asked for a pull request. It asks for confirmation at a terminal; leave that to the user.
+- Without `--no-pr`, `saber fix` offers to push the fix and open a draft pull request. If the user wants one, have them run `saber fix` at their own terminal and answer the confirmation themselves. Never answer it for them.
 - Never print secret values. A leaked secret needs rotation, not only removal.

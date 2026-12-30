@@ -42,7 +42,8 @@ saber export sarif|vex           SARIF for code scanning, or CycloneDX VEX
 saber accept <id> --reason <r>   accept a finding's risk (--expires 90d; --false-positive)
 saber revoke <id> --reason <r>   undo a decision
 saber baseline [--out <file>]    mark a run's findings as known, for --new-only
-saber fix [id...] [--pr]         fix findings on a new branch; --pr opens a draft PR
+saber fix [id...]                fix findings in a separate clone, then offer a draft PR on
+                                 the same repository
 saber dashboard [dir]            what to fix in this repository, in a local web UI (read-only)
 saber mcp --target <t> | --all   serve results to other apps over MCP (stdio, read-only)
 saber tools pull [group...]      download pinned scanners and rules (core image web ai cloud)
@@ -62,6 +63,8 @@ saber doctor                     check what can run here
   --fail-on <level>      exit 2 at this level and above (default: high)
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
   --scan-only            scan: stop after the results, without triage or the dashboard
+  --no-pr                fix: keep the fix in the clone, without offering a pull request
+  --pr                   fix: exit 1 if a pull request cannot be opened
   --no-llm               scan: skip triage; fix: only what needs no model
   --port <n>             dashboard port, or the next free one (default: 4411)
   --target <t>           mcp: a directory or target whose results are shared; repeatable
@@ -84,6 +87,7 @@ const { values: opt, positionals } = parseArgs({
     model: { type: "string" },
     run: { type: "string" },
     pr: { type: "boolean", default: false },
+    "no-pr": { type: "boolean", default: false },
     port: { type: "string", default: "4411" },
     "no-llm": { type: "boolean", default: false },
     "scan-only": { type: "boolean", default: false },
@@ -352,10 +356,13 @@ async function main(): Promise<number> {
       return r.failed ? 4 : 0;
     }
     case "fix": {
+      if (opt.pr && opt["no-pr"]) throw new Error("use --pr or --no-pr, not both");
       const { run, findings } = lastRun();
       const limit = limitOption();
+      // --offline alone means no network, so no pull request either.
+      const pr = opt.pr || (opt["no-pr"] || opt.offline ? false : undefined);
       return fix(TOOLS, run, findings, {
-        ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, licensePolicy: opt["license-policy"], log: (s) => log(one(s)), out,
+        ids: positionals.slice(1), pr, limit, offline: opt.offline, licensePolicy: opt["license-policy"], log: (s) => log(one(s)), out,
         backend: opt["no-llm"] ? undefined : opencodeBackend(opt.model),
       });
     }

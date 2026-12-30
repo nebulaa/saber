@@ -21,7 +21,7 @@ const git = (dir: string, ...args: string[]) => execFileSync("git", ["-C", dir, 
  * The scanned repository's config can name commands that git runs (filters, diff
  * drivers, hooks, includes). So only read from it, and do all work in a fresh clone.
  */
-export function cloneTarget(dir: string, dest: string): { prefix: string; origin?: string; identity: string[] } {
+export function cloneTarget(dir: string, dest: string): { prefix: string; origin?: string; scanned?: string; identity: string[] } {
   let top: string;
   try {
     top = git(dir, "rev-parse", "--show-toplevel");
@@ -45,7 +45,11 @@ export function cloneTarget(dir: string, dest: string): { prefix: string; origin
     return value ? ["-c", `${key}=${value}`] : [];
   });
   execFileSync("git", [...SAFE, "clone", "-q", "--no-local", "--upload-pack", `git ${SAFE.join(" ")} upload-pack`, "--", top, dest], { stdio: ["ignore", "ignore", "pipe"] });
-  return { prefix, origin, identity };
+  let scanned: string | undefined;
+  try {
+    scanned = git(dir, "symbolic-ref", "--short", "-q", "HEAD");
+  } catch {} // a detached HEAD is on no branch
+  return { prefix, origin, scanned, identity };
 }
 
 /** A local path as a remote would run that repository's hooks on push. */
@@ -80,7 +84,8 @@ function syntaxProblem(path: string): string | undefined {
 
 export interface FixOptions {
   ids: string[];
-  pr: boolean;
+  /** true: fail if no PR can be raised. false: keep the fix local. Unset: offer one where possible. */
+  pr?: boolean;
   limit: number;
   offline: boolean;
   licensePolicy?: string;
@@ -118,7 +123,7 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
   mkdirSync(join(home(), "fix"), { recursive: true, mode: 0o700 });
   let keep = false;
   try {
-    const { prefix, origin, identity } = cloneTarget(run.target, tree);
+    const { prefix, origin, scanned: scannedBranch, identity } = cloneTarget(run.target, tree);
     git(tree, "checkout", "-q", "-b", branch);
     const root = join(tree, prefix);
     // walk() never follows symlinks, so nothing outside the clone can be read or written.
@@ -230,28 +235,104 @@ export async function fix(tools: ToolAdapter[], run: Run, findings: Finding[], o
     ].join("\n");
     o.out(`\n${fixed.length} fixed, ${unverified.length} changed but unverified, ${unfixed} not fixed. Your repository is unchanged.`);
     o.out(`The commit is on branch ${branch} in ${tree}\nTo take it:  git fetch ${tree} ${branch}:${branch}`);
-    if (o.pr) await openPr(tree, origin, branch, body, fixed.length, o);
+    if (o.pr !== false) await openPr({ tree, origin, scanned: scannedBranch, branch, title: `Fix ${fixed.length} security finding(s)`, body }, o);
     return 0;
   } finally {
     if (!keep) rmSync(tree, { recursive: true, force: true });
   }
 }
 
-/** Publishing needs a person at a terminal. There is deliberately no flag to skip this. */
-async function openPr(tree: string, origin: string | undefined, branch: string, body: string, count: number, o: FixOptions): Promise<void> {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error(`opening a PR needs an interactive terminal. The fix is on branch ${branch}.`);
-  if (!networkRemote(origin)) throw new Error(`origin is not an https or ssh remote. The fix is on branch ${branch}.`);
-  git(tree, "remote", "set-url", "origin", origin!);
-  let visibility = "unknown";
+/** The GitHub repository a remote URL names, as host/owner/name, without any credentials in the URL. */
+export function repoOf(url: string): string | undefined {
+  const m = /^(https:\/\/|ssh:\/\/)?(?:[^@/]*@)?([\w.-]+)(?::\d+\/|[:/])([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url);
+  if (!m) return;
+  let host = m[2];
+  // An ssh host can be an alias from the user's own ssh config, which gh would not know.
+  if (m[1] !== "https://")
+    try {
+      host = /^hostname (\S+)$/m.exec(execFileSync("ssh", ["-G", "--", host], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }))?.[1] ?? host;
+    } catch {}
+  return `${host === "ssh.github.com" ? "github.com" : host}/${m[3]}`;
+}
+
+/**
+ * The branch on origin to open the PR against: the scanned one, or else the default.
+ * It must already contain the scanned commit, or pushing the fix would also publish
+ * commits the user has not pushed.
+ */
+export function prBase(tree: string, scanned: string | undefined): string {
+  let refs: string;
   try {
-    visibility = execFileSync("gh", ["repo", "view", "--json", "visibility", "-q", ".visibility"], { cwd: tree, encoding: "utf8" }).trim().toLowerCase();
-  } catch {}
-  if (visibility !== "private") o.log(`Warning: repository visibility is ${visibility}. A pull request can disclose these vulnerabilities before they are fixed.`);
+    refs = git(tree, "ls-remote", "--symref", "origin", "HEAD", ...(scanned ? [`refs/heads/${scanned}`] : []));
+  } catch {
+    throw new Error("could not read the branches of origin");
+  }
+  const main = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(refs)?.[1];
+  const onOrigin = refs.split("\n").some((l) => l.endsWith(`\trefs/heads/${scanned}`));
+  for (const base of new Set([onOrigin ? scanned : undefined, main])) {
+    if (!base) continue;
+    try {
+      git(tree, "fetch", "-q", "--no-tags", "origin", `+refs/heads/${base}:refs/saber/base`);
+      git(tree, "merge-base", "--is-ancestor", "HEAD~1", "refs/saber/base");
+      return base;
+    } catch {}
+  }
+  throw new Error("the scanned commit is not on origin yet, so push it first");
+}
+
+interface Proposal {
+  tree: string;
+  origin?: string;
+  scanned?: string;
+  branch: string;
+  title: string;
+  body: string;
+}
+
+const askAtTerminal = async (question: string) => {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
-  const answer = await rl.question(`Push ${branch} to ${origin!.replace(/\/\/[^@]*@/, "//")} and open a draft PR? Type yes: `);
-  rl.close();
-  if (answer.trim() !== "yes") return o.out(`not pushed; the fix is on branch ${branch}`);
-  git(tree, "push", "-q", "origin", `${branch}:${branch}`);
-  const url = execFileSync("gh", ["pr", "create", "--draft", "--head", branch, "--title", `Fix ${count} security finding(s)`, "--body", body], { cwd: tree, encoding: "utf8" });
+  try {
+    return await rl.question(question);
+  } finally {
+    rl.close();
+  }
+};
+
+/**
+ * Raise the fix as a draft PR on the repository it was scanned from.
+ * Publishing needs a person at a terminal. There is deliberately no flag to skip this.
+ */
+export async function openPr(p: Proposal, o: Pick<FixOptions, "pr" | "log" | "out">, ask = process.stdin.isTTY && process.stderr.isTTY ? askAtTerminal : undefined): Promise<void> {
+  let repo: string | undefined;
+  let base: string;
+  let visibility: string;
+  try {
+    if (!ask) throw new Error("opening one needs an interactive terminal");
+    if (!networkRemote(p.origin)) throw new Error("origin is not an https or ssh remote");
+    repo = repoOf(p.origin!);
+    if (!repo) throw new Error("origin does not name a GitHub repository");
+    try {
+      visibility = execFileSync("gh", ["repo", "view", repo, "--json", "visibility", "-q", ".visibility"], { cwd: p.tree, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().toLowerCase();
+    } catch {
+      throw new Error(`the GitHub CLI cannot read ${repo}; check that gh is installed and \`gh auth status\` is good`);
+    }
+    git(p.tree, "remote", "set-url", "origin", p.origin!);
+    base = prBase(p.tree, p.scanned);
+  } catch (e) {
+    const why = `no pull request: ${(e as Error).message}. The fix is on branch ${p.branch} in the clone.`;
+    if (o.pr) throw new Error(why);
+    return o.out(why);
+  }
+  if (visibility !== "private") o.log(`Warning: repository visibility is ${visibility || "unknown"}. A pull request can disclose these vulnerabilities before they are fixed.`);
+  const answer = await ask(`Push ${p.branch} to ${repo} and open a draft PR against ${base}? Type yes: `);
+  if (answer.trim() !== "yes") return o.out(`not pushed; the fix is on branch ${p.branch}`);
+  git(p.tree, "push", "-q", "origin", `${p.branch}:${p.branch}`);
+  let url: string;
+  try {
+    // --repo: in a fork, gh would otherwise open the PR on the parent repository.
+    url = execFileSync("gh", ["pr", "create", "--repo", repo, "--draft", "--base", base, "--head", p.branch, "--title", p.title, "--body", p.body], { cwd: p.tree, encoding: "utf8" });
+  } catch {
+    throw new Error(`pushed ${p.branch} to ${repo}, but gh could not open the pull request`);
+  }
   o.out(url.trim());
 }

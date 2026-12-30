@@ -25,7 +25,7 @@ Scanners are thorough and noisy. Models read code well but are not repeatable. S
 - **Same input, same plan.** Which tools run, at which pinned versions, is decided by code, never by a model.
 - **Silence is not safety.** Every scan ends with a coverage report. A tool that failed, timed out or was skipped is shown, and the exit code says so.
 - **The model is on a short lead.** It gets no tools. A dismissal only stands if the lines it cites exist, and nothing is ever deleted.
-- **Fixes are checked.** `saber fix` rescans, rolls back what it cannot confirm, and works in a separate clone, so your repository is never written to.
+- **Fixes are checked.** `saber fix` rescans, rolls back what it cannot confirm, and works in a separate clone, so your working copy is never written to. Nothing is pushed until you type `yes`.
 - **Targets are treated as hostile.** Scanners run in containers, and a scanned project cannot configure or silence them.
 
 ## Quick start
@@ -36,12 +36,14 @@ You need Linux x86-64, Node 24+, Docker and git. Triage, review and model-writte
 git clone https://github.com/nebulaa/saber && cd saber
 ./install.sh                # puts `saber` on your PATH, pulls pinned scanners and rules (several GB)
 saber scan ./your-app       # scans, has the model judge the findings, opens the dashboard
-saber fix                   # fixes, committed in a separate clone
+saber fix                   # fixes in a separate clone, then raises a draft pull request
 ```
 
 `./install.sh --skip-tools` leaves the scanners out; `saber tools pull` gets them later.
 
 At a terminal, `saber scan` goes on to triage source findings, which sends code to your model, and then opens the dashboard until you press Ctrl+C. `--no-llm` or `--offline` skips triage, and `--scan-only` skips both. Scripts, CI jobs, `--json` and baseline scans only scan.
+
+`saber fix` raises its pull request with the [GitHub CLI](https://cli.github.com), against the branch you scanned if it is on `origin`, or else the default branch. The scanned commit has to be on `origin` already. Without a terminal, with `--no-pr` or with `--offline`, the fix stays on a branch in the clone and Saber prints the `git fetch` command for it.
 
 `saber triage` and `saber dashboard` do each step on its own. The dashboard is local only, read-only and token protected.
 
@@ -96,7 +98,7 @@ flowchart LR
 | `saber findings` | lists results |
 | `saber triage` | the model judges findings |
 | `saber review` | the model looks for logic flaws, such as missing authorization |
-| `saber fix [id…] [--pr]` | fixes findings; `--pr` opens a draft PR after you type `yes` |
+| `saber fix [id…]` | fixes findings, then opens a draft PR on the same repository after you type `yes`; `--no-pr` keeps the fix local |
 | `saber dashboard [dir]` | what to fix in this repository, in a local web UI |
 | `saber accept <id> --reason …` | records a risk decision (`--expires`, `--false-positive`); `saber revoke` undoes it |
 | `saber baseline` | marks a run's findings as known, for `scan --new-only` |

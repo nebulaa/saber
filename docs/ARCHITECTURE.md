@@ -191,7 +191,7 @@ Scanners find known patterns. A review pass looks for logic and authorization fl
 1. Deterministic fixers first: dependency bumps, action SHA pinning, tool autofixes.
 2. Otherwise the fix agent edits an isolated git worktree. It gets the structured finding and code, not raw scanner text.
 3. Verify: the finding is gone on rescan, no new findings appear, and, if opted in, tests pass inside a sandbox (running a repo's tests runs its code).
-4. Show the diff. On confirmation, push a `saber/...` branch and open a **draft** PR. Never push to the default branch, never merge.
+4. Show the diff. On confirmation, push a `saber/...` branch and open a **draft** PR on the scanned repository. `--no-pr` stops before this. Never push to the default branch, never merge.
 5. For public repos, warn that the PR discloses the vulnerability and offer a private advisory or patch file.
 
 Diffs touching CI workflows, auth code or lockfiles beyond the intended bump are flagged for extra review.
@@ -226,7 +226,7 @@ saber plan <target>              # what would run, and why; no scanning
 saber scan <target> [--profile quick|standard|deep] [--scope f] [--no-llm]
 saber findings [--severity high --verdict true_positive]
 saber triage <id>
-saber fix <id...> [--pr]
+saber fix [id...] [--no-pr]
 saber report --format sarif|html|ocsf|cyclonedx
 saber dashboard
 saber mcp --target <t>|--all    # read-only results for other apps
