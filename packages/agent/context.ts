@@ -5,8 +5,10 @@ import type { Finding } from "../core/types.ts";
 const SOURCE = /\.(py|jsx?|mjs|cjs|tsx?|java|go|c|h|cpp|cs|scala)$/;
 const BUILTIN = new Set(["if", "for", "while", "switch", "return", "function", "print", "str", "int", "len", "require", "catch"]);
 
+// A JWT (the last form) is only tried at the first `eyJ` of an unbroken run of its characters. If that
+// one is not a JWT, no later one in the run is, and trying them all takes seconds on a crafted line.
 const TOKEN =
-  /((?:AKIA|ASIA)[0-9A-Z]{16}|github_pat_[A-Za-z0-9_]{50,}|npm_[A-Za-z0-9]{36}|[sr]k_live_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|(?<=:\/\/[^\s/:@'"]+:)[^\s/@'"$<{]+(?=@)|eyJ[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10,8000}\.[A-Za-z0-9_-]{10,4000})/g;
+  /((?:AKIA|ASIA)[0-9A-Z]{16}|github_pat_[A-Za-z0-9_]{50,}|npm_[A-Za-z0-9]{36}|[sr]k_live_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|(?<=:\/\/[^\s/:@'"]+:)[^\s/@'"$<{]+(?=@)|eyJ(?<!eyJ[A-Za-z0-9_-]*?eyJ)[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/g;
 const ASSIGNED = /((?:password|passwd|secret|token|api_?key|private_?key)\w{0,40}["']?\s*[:=]\s*)(["'])[^"']{4,}\2/gi;
 
 /** Best effort: lines flagged by the secret scanner are dropped whole, plus common token shapes. */
@@ -16,7 +18,8 @@ export function redact(lines: string[], secretLines: Set<number>): string[] {
     if (line.includes("-----BEGIN") && line.includes("PRIVATE KEY")) inKey = true;
     const hide = inKey || secretLines.has(i + 1);
     if (line.includes("-----END")) inKey = false;
-    return hide ? "[REDACTED LINE]" : line.replace(TOKEN, "[REDACTED]").replace(ASSIGNED, "$1$2[REDACTED]$2");
+    // Twice, because a token found in the first pass can hide the start of a JWT that follows it.
+    return hide ? "[REDACTED LINE]" : line.replace(TOKEN, "[REDACTED]").replace(TOKEN, "[REDACTED]").replace(ASSIGNED, "$1$2[REDACTED]$2");
   });
 }
 
