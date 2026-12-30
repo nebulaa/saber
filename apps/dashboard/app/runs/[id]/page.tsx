@@ -1,6 +1,6 @@
 import { SEVERITIES, type Severity, type ToolStatus } from "../../../../../packages/core/types.ts";
 import { summary } from "../../../lib/db.ts";
-import { label, loadRun, RunPage } from "../../../lib/ui.tsx";
+import { label, loadRun, RunHeader } from "../../../lib/ui.tsx";
 
 const ORDER: (ToolStatus | "not-covered")[] = ["failed", "partial", "skipped", "not-covered", "ran", "not-applicable"];
 
@@ -21,7 +21,8 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const gaps = coverage.filter((c) => !["ran", "not-applicable"].includes(c.status)).length;
 
   return (
-    <RunPage run={run} tab="overview">
+    <>
+      <RunHeader run={run} tab="overview" />
       <h2 id="coverage">Coverage: {gaps ? `${gaps} gap(s)` : "no failures or skips recorded"}</h2>
       <div className="scroll">
         <table>
@@ -64,6 +65,6 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           </tbody>
         </table>
       </div>
-    </RunPage>
+    </>
   );
 }

@@ -24,46 +24,35 @@ export function Lanes({ run, name, work, item }: { run: Run; name: string; work:
   const open = actions.find((a) => a.id === item);
   const lanes = LANES.map(([kind, title, about, none]) => ({ kind, title, about, none, list: actions.filter((a) => a.kind === kind) }));
   const idle = lanes.filter((l) => !l.list.length).map((l) => l.none);
-  const shown = lanes.filter((l) => l.list.length);
-  const first = actions[0];
   return (
-    <div className="home">
-      <div>
-        <h1>{name}</h1>
-        <p className="lead">{now ? `${now} to fix now` : "Nothing urgent"}{later > 0 && `, ${later} ${now ? "after that" : "to fix"}`}. Scanned {ago(run.startedAt)}.</p>
-        {actions.length > 1 && (
-          <section className="start" aria-label="Start here">
-            <div>
-              <p>Start here</p>
-              <h2>{first.title}</h2>
-              <p>{first.step}</p>
-            </div>
-            <Link className="pill primary" href={href(first.id)} scroll={false} prefetch={false}>See the fix</Link>
-          </section>
-        )}
-        {shown.map((l) => (
-          <section key={l.kind} id={l.kind} className="lane">
+    <div className="lanes-page">
+      <div className="lanes-head">
+        <div>
+          <h1>{name}</h1>
+          <p className="lead">{now ? `${now} to fix now` : "Nothing urgent"}{later > 0 && `, ${later} ${now ? "after that" : "to fix"}`}. Scanned {ago(run.startedAt)}.</p>
+        </div>
+        {actions.length > 1 && <p className="lead">Start with <Link href={href(actions[0].id)} scroll={false} prefetch={false}>{actions[0].title}</Link></p>}
+      </div>
+      <div className="lanes">
+        {lanes.filter((l) => l.list.length).map((l) => (
+          <section key={l.kind}>
             <h2>{l.title}<span>{l.list.length}</span></h2>
             <p className="about">{l.about}</p>
             <ul className="rows">
               {l.list.map((a) => (
                 <li key={a.id}>
                   <Link className="row" href={href(a.id)} scroll={false} prefetch={false}>
-                    <span><b>{a.title}</b><small><Where a={a} /></small></span>
-                    {a.kev ? <span className="badge kev">known exploited</span> : <Sev s={a.severity} />}
+                    <b>{a.title}</b>
+                    <small>{a.kev ? <span className="badge kev">known exploited</span> : <Sev s={a.severity} />} <span><Where a={a} /></span></small>
                   </Link>
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        {idle.length > 0 && <p className="idle">No {or.format(idle)} made this list.</p>}
-        <Hidden run={run} work={work} />
       </div>
-      <nav className="toc" aria-label="On this page">
-        <p>On this page</p>
-        <ul>{shown.map((l) => <li key={l.kind}><a href={`#${l.kind}`}>{l.title}<span>{l.list.length}</span></a></li>)}</ul>
-      </nav>
+      {idle.length > 0 && <p className="idle">No {or.format(idle)} made this list.</p>}
+      <Hidden run={run} work={work} />
       {open && <Panel id={open.id} title={open.title} close="/" tags={<Tags a={open} />}><Detail a={open} run={run} /></Panel>}
     </div>
   );

@@ -1,5 +1,5 @@
 import { dependencies, PAGE_SIZE } from "../../../../lib/db.ts";
-import { DecisionNote, ExploitMarks, loadRun, pageNumber, Pager, RunPage, Sev, type Query } from "../../../../lib/ui.tsx";
+import { DecisionNote, ExploitMarks, loadRun, pageNumber, Pager, RunHeader, Sev, type Query } from "../../../../lib/ui.tsx";
 
 export default async function Dependencies({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Query }) {
   const run = await loadRun(params);
@@ -7,7 +7,8 @@ export default async function Dependencies({ params, searchParams }: { params: P
   const page = Math.min(pageNumber((await searchParams).page), Math.max(1, Math.ceil(groups.length / PAGE_SIZE)));
   const advisories = groups.reduce((n, g) => n + g.count, 0);
   return (
-    <RunPage run={run} tab="dependencies">
+    <>
+      <RunHeader run={run} tab="dependencies" />
       <p className="muted">{advisories} advisories in {groups.length} package(s), known-exploited first</p>
       <div className="scroll">
         <table>
@@ -37,6 +38,6 @@ export default async function Dependencies({ params, searchParams }: { params: P
         </table>
       </div>
       <Pager page={page} total={groups.length} size={PAGE_SIZE} href={(p) => `/runs/${run.id}/dependencies?page=${p}`} />
-    </RunPage>
+    </>
   );
 }

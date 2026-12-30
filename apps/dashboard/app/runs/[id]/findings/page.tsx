@@ -1,6 +1,6 @@
 import { SEVERITIES } from "../../../../../../packages/core/types.ts";
 import { categories, findings, PAGE_SIZE, VERDICTS } from "../../../../lib/db.ts";
-import { DecisionNote, ExploitMarks, loadRun, one, pageNumber, Pager, RunPage, Sev, VerdictBadge, type Query } from "../../../../lib/ui.tsx";
+import { DecisionNote, ExploitMarks, loadRun, one, pageNumber, Pager, RunHeader, Sev, VerdictBadge, type Query } from "../../../../lib/ui.tsx";
 
 function Select({ name, value, all, options }: { name: string; value: string; all: string; options: string[] }) {
   return (
@@ -25,7 +25,8 @@ export default async function Findings({ params, searchParams }: { params: Promi
   const base = `/runs/${run.id}/findings`;
   const href = (p: number) => `${base}?${new URLSearchParams({ ...filter, page: String(p) })}`;
   return (
-    <RunPage run={run} tab="findings">
+    <>
+      <RunHeader run={run} tab="findings" />
       <form className="filter" action={base} method="get">
         <input type="search" name="q" defaultValue={filter.q} placeholder="Title, path, rule, CWE, package or fingerprint" aria-label="search" />
         <Select name="severity" value={filter.severity} all="Any severity" options={SEVERITIES} />
@@ -59,6 +60,6 @@ export default async function Findings({ params, searchParams }: { params: Promi
         </table>
       </div>
       <Pager page={page} total={total} size={PAGE_SIZE} href={href} />
-    </RunPage>
+    </>
   );
 }

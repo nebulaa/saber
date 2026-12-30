@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { finding } from "../../../../../lib/db.ts";
-import { CodeBlock, epssPct, loadRun, RunPage, Sev, VerdictBadge } from "../../../../../lib/ui.tsx";
+import { CodeBlock, epssPct, loadRun, RunHeader, Sev, VerdictBadge } from "../../../../../lib/ui.tsx";
 
 /** Fields that hold code rather than prose. */
 const CODE = new Set(["Location", "Rule", "Package", "Fixed in", "Aliases", "Fingerprint"]);
@@ -24,11 +24,11 @@ export default async function Detail({ params }: { params: Promise<{ id: string;
     ["Fingerprint", f.fingerprint],
   ];
   return (
-    <RunPage run={run} tab="findings" titled>
+    <>
+      <RunHeader run={run} tab="findings" />
       <div className="finding">
         <div className="tags"><Sev s={f.severity} />{f.kev && <span className="badge kev">known exploited</span>}</div>
-        <h1>{f.title}</h1>
-        <p className="meta">Run {run.id} of <span className="mono">{run.target}</span>, {run.startedAt}</p>
+        <h2 className="title">{f.title}</h2>
         <dl>
           {fields.filter(([, value]) => value).map(([name, value]) => (
             <div key={name}><dt>{name}</dt><dd className={CODE.has(name) ? "mono" : undefined}>{value}</dd></div>
@@ -57,6 +57,6 @@ export default async function Detail({ params }: { params: Promise<{ id: string;
           </>
         ) : <p className="muted">Run <code>saber triage --run {run.id}</code> to have the model judge it.</p>}
       </div>
-    </RunPage>
+    </>
   );
 }

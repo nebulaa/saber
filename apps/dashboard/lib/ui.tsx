@@ -4,7 +4,6 @@ import type { Decision } from "../../../packages/core/gate.ts";
 import type { Run } from "../../../packages/core/store.ts";
 import type { Severity, ToolRun } from "../../../packages/core/types.ts";
 import { run } from "./db.ts";
-import { Shell, targetName } from "./shell.tsx";
 
 export type Query = Promise<Record<string, string | string[] | undefined>>;
 
@@ -52,21 +51,20 @@ export function DecisionNote({ d, compact = false }: { d: Decision; compact?: bo
   );
 }
 
-const TITLES = { overview: "Coverage", findings: "Findings", dependencies: "Dependencies" };
-
-/** Frame of a page about one run. A page about something inside the run brings its own title. */
-export function RunPage({ run, tab, titled = false, children }: { run: Run; tab: keyof typeof TITLES; titled?: boolean; children: ReactNode }) {
+export function RunHeader({ run, tab }: { run: Run; tab: "overview" | "findings" | "dependencies" }) {
+  const base = `/runs/${run.id}`;
+  const tabs = { overview: base, findings: `${base}/findings`, dependencies: `${base}/dependencies` };
   return (
-    <Shell run={run} tab={tab}>
-      {!titled && (
-        <>
-          <h1>{TITLES[tab]}</h1>
-          <p className="lead">Run {run.id} of {targetName(run.target)}</p>
-          <p className="meta"><span className="mono">{run.target}</span>, {run.startedAt}, plan <span className="mono">{run.plan.hash}</span>. {intelLine(run)}</p>
-        </>
-      )}
-      {children}
-    </Shell>
+    <>
+      <h1>{run.target.split("/").at(-1) || run.target}</h1>
+      <p className="meta">Run {run.id} of <span className="mono">{run.target}</span>, {run.startedAt}, plan <span className="mono">{run.plan.hash}</span></p>
+      <p className="meta">{intelLine(run)}</p>
+      <nav className="tabs" aria-label="Run">
+        {Object.entries(tabs).map(([name, href]) => (
+          <a key={name} href={href} aria-current={name === tab ? "page" : undefined}>{label(name)}</a>
+        ))}
+      </nav>
+    </>
   );
 }
 

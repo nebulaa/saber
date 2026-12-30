@@ -1,7 +1,6 @@
 import type { Run } from "../../../../packages/core/store.ts";
 import { SEVERITIES } from "../../../../packages/core/types.ts";
 import { runs, type Counts } from "../../lib/db.ts";
-import { Shell } from "../../lib/shell.tsx";
 import { incomplete, label, one, pageNumber, Pager, type Query } from "../../lib/ui.tsx";
 
 type Listed = Run & { counts: Counts };
@@ -38,7 +37,7 @@ function Table({ rows, extra }: { rows: Listed[]; extra?: (r: Listed) => number 
 
 export default async function Home({ searchParams }: { searchParams: Query }) {
   const all = runs();
-  if (!all.length) return <Shell tab="targets"><h1>No scans yet</h1><p className="lead">Run <code>saber scan ./dir</code>, then reload.</p></Shell>;
+  if (!all.length) return <><h1>No scans yet</h1><p className="lead">Run <code>saber scan ./dir</code>, then reload.</p></>;
   const latest = new Map<string, Listed>();
   const count = new Map<string, number>();
   for (const r of all) {
@@ -47,13 +46,13 @@ export default async function Home({ searchParams }: { searchParams: Query }) {
   }
   const page = Math.min(pageNumber(one((await searchParams).page)), Math.ceil(all.length / SIZE));
   return (
-    <Shell tab="targets">
+    <>
       <h1>All targets</h1>
       <p className="lead">Latest run of each target.</p>
       <Table rows={[...latest.values()]} extra={(r) => count.get(r.target)!} />
       <h2>All runs</h2>
       <Table rows={all.slice((page - 1) * SIZE, page * SIZE)} />
       <Pager page={page} total={all.length} size={SIZE} href={(p) => `/runs?page=${p}`} />
-    </Shell>
+    </>
   );
 }
