@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { afterScan, interactive } from "./after.ts";
 import { dashboard } from "./dashboard.ts";
 import { fix } from "./fix.ts";
 import { gate, isActive, loadBaselineFile, parseExpiry, type Baseline } from "../core/gate.ts";
@@ -27,7 +28,8 @@ import { targetFilter, unmatched } from "../mcp/data.ts";
 import { TOOLS } from "../tools/index.ts";
 
 const USAGE = `saber plan <target>              show what would run
-saber scan <target>              run the scanners
+saber scan <target>              run the scanners; at a terminal, then triage (sends code to
+                                 the model) and open the dashboard
 
   <target>  ./dir | image:name:tag | https://app (with --scope) | llm:url | k8s:context | cloud:aws
 
@@ -59,7 +61,8 @@ saber doctor                     check what can run here
   --severity <level>     show this level and above (default: low)
   --fail-on <level>      exit 2 at this level and above (default: high)
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
-  --no-llm               fix only what needs no model
+  --scan-only            scan: stop after the results, without triage or the dashboard
+  --no-llm               scan: skip triage; fix: only what needs no model
   --port <n>             dashboard port, or the next free one (default: 4411)
   --target <t>           mcp: a directory or target whose results are shared; repeatable
   --all                  mcp: share the results of every target
@@ -83,6 +86,7 @@ const { values: opt, positionals } = parseArgs({
     pr: { type: "boolean", default: false },
     port: { type: "string", default: "4411" },
     "no-llm": { type: "boolean", default: false },
+    "scan-only": { type: "boolean", default: false },
     "skip-venv": { type: "boolean", default: false },
     target: { type: "string", multiple: true },
     all: { type: "boolean", default: false },
@@ -161,6 +165,56 @@ function lastRun() {
   return { store, run, findings: store.findings(run.id) };
 }
 
+function limitOption(): number {
+  const limit = Number(opt.limit);
+  if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
+  return limit;
+}
+
+function portOption(): number {
+  const port = Number(opt.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be between 1 and 65535");
+  return port;
+}
+
+const available = (cmd: string, ...args: string[]) => {
+  try {
+    execFileSync(cmd, args, { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Has the model judge a run's findings, and returns how many it could not. */
+async function triage(run: { id: number; target: string }, findings: Finding[]): Promise<number> {
+  const store = openStore();
+  const limit = limitOption();
+  const eligible = findings.filter(triageable);
+  const queue = eligible.slice(0, limit);
+  const backend = opencodeBackend(opt.model);
+  const { files } = walk(run.target);
+  log(`Sending code for ${queue.length} of ${eligible.length} finding(s) to ${backend.model}. Secret findings are not sent.`);
+  let failed = 0;
+  let done = 0;
+  const worker = async () => {
+    for (let f = queue.shift(); f; f = queue.shift()) {
+      try {
+        const { verdict, cached } = await triageFinding(backend, run.target, files, f, findings, store.cachedVerdict(run.target, f.fingerprint));
+        store.saveVerdict(run.id, run.target, f.fingerprint, verdict);
+        done++;
+        log(`${verdict.verdict.padEnd(15)}${one(f.path)}:${f.line}${cached ? " (cached)" : ""}`);
+      } catch (e) {
+        failed++;
+        log(`triage failed     ${one(f.path)}:${f.line}: ${(e as Error).message}`);
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  out(`${done} judged, ${failed} failed, ${eligible.length - done - failed} not attempted`);
+  return failed;
+}
+
 async function main(): Promise<number> {
   const [command, arg] = positionals;
   if (opt.help || !command || command === "help") {
@@ -182,6 +236,8 @@ async function main(): Promise<number> {
     }
     case "scan": {
       level(opt["fail-on"]);
+      const port = portOption();
+      limitOption();
       // Read the baseline first, so a bad one fails before a long scan.
       const options = { ...opt, licensePolicy: opt["license-policy"] };
       const { target, ctx } = prepare(TOOLS, arg ?? ".", options);
@@ -206,9 +262,25 @@ async function main(): Promise<number> {
         printCoverage(run.tools, run.plan.uncovered);
         out(`\nrun ${run.id}, plan ${run.plan.hash}`);
       }
+      let code = verdict.failing.length ? 2 : 0;
       // A pyvenv.cfg is enough to make any folder look like a virtualenv, so skipping one needs saying.
-      if (incomplete(run.tools) || result.oversized || (result.virtualenvs && !opt["skip-venv"])) return 4;
-      return verdict.failing.length ? 2 : 0;
+      if (incomplete(run.tools) || result.oversized || (result.virtualenvs && !opt["skip-venv"])) code = 4;
+      const next = afterScan(opt, target.kind, interactive());
+      // The scan is stored by now, so nothing below may change what it reports.
+      try {
+        if (next.triage && result.findings.some(triageable)) {
+          out();
+          if (available("opencode", "--version")) await triage(run, result.findings);
+          else log("Not triaged: OpenCode is not installed (https://opencode.ai).");
+        }
+        if (next.dashboard) {
+          out();
+          await dashboard(port, target.dir, { page: target.kind === "source" ? "/" : `/runs/${run.id}`, open: true });
+        }
+      } catch (e) {
+        log(`error: ${(e as Error).message}`);
+      }
+      return code;
     }
     case "accept":
     case "revoke": {
@@ -262,37 +334,12 @@ async function main(): Promise<number> {
       return 0;
     }
     case "triage": {
-      const { run, findings, store } = lastRun();
-      const limit = Number(opt.limit);
-      if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
-      const eligible = findings.filter(triageable);
-      const queue = eligible.slice(0, limit);
-      const backend = opencodeBackend(opt.model);
-      const { files } = walk(run.target);
-      log(`Sending code for ${queue.length} of ${eligible.length} finding(s) to ${backend.model}. Secret findings are not sent.`);
-      let failed = 0;
-      let done = 0;
-      const worker = async () => {
-        for (let f = queue.shift(); f; f = queue.shift()) {
-          try {
-            const { verdict, cached } = await triageFinding(backend, run.target, files, f, findings, store.cachedVerdict(run.target, f.fingerprint));
-            store.saveVerdict(run.id, run.target, f.fingerprint, verdict);
-            done++;
-            log(`${verdict.verdict.padEnd(15)}${one(f.path)}:${f.line}${cached ? " (cached)" : ""}`);
-          } catch (e) {
-            failed++;
-            log(`triage failed     ${one(f.path)}:${f.line}: ${(e as Error).message}`);
-          }
-        }
-      };
-      await Promise.all([worker(), worker(), worker()]);
-      out(`${done} judged, ${failed} failed, ${eligible.length - done - failed} not attempted`);
-      return failed ? 4 : 0;
+      const { run, findings } = lastRun();
+      return (await triage(run, findings)) ? 4 : 0;
     }
     case "review": {
       const { run, findings, store } = lastRun();
-      const limit = Number(opt.limit);
-      if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
+      const limit = limitOption();
       const chunks = selectChunks(run.target, walk(run.target).files, findings);
       const backend = opencodeBackend(opt.model);
       log(`Sending ${Math.min(limit, chunks.length)} of ${chunks.length} source chunk(s) to ${backend.model}.`);
@@ -306,17 +353,14 @@ async function main(): Promise<number> {
     }
     case "fix": {
       const { run, findings } = lastRun();
-      const limit = Number(opt.limit);
-      if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a positive whole number");
+      const limit = limitOption();
       return fix(TOOLS, run, findings, {
         ids: positionals.slice(1), pr: opt.pr, limit, offline: opt.offline, licensePolicy: opt["license-policy"], log: (s) => log(one(s)), out,
         backend: opt["no-llm"] ? undefined : opencodeBackend(opt.model),
       });
     }
     case "dashboard": {
-      const port = Number(opt.port);
-      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be between 1 and 65535");
-      return dashboard(port, arg);
+      return dashboard(portOption(), arg);
     }
     case "mcp": {
       // No default: whoever connects an app decides what it can read.
@@ -342,13 +386,7 @@ async function main(): Promise<number> {
         if (problem) bad++;
         out(`  ${problem ? "FAIL" : "ok  "} ${name}${problem ? `: ${problem}` : ""}`);
       };
-      const has = (cmd: string, ...args: string[]) => {
-        try {
-          execFileSync(cmd, args, { stdio: "ignore" });
-        } catch {
-          return `${cmd} is not available`;
-        }
-      };
+      const has = (cmd: string, ...args: string[]) => (available(cmd, ...args) ? undefined : `${cmd} is not available`);
       const docker = dockerProblem();
       check("docker", docker);
       check("git", has("git", "--version"));

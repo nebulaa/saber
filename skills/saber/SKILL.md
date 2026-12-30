@@ -11,7 +11,7 @@ Saber runs pinned open-source scanners and reports what they found and what they
 
 1. `saber doctor`. If images are missing, `saber tools pull` downloads them (several GB; tell the user first).
 2. `saber plan <target>` shows what would run. Targets: a directory, `image:<ref>`, `https://…` (needs `--scope`), `llm:<url>` (needs `--scope`), `k8s:<context>`, `cloud:aws|azure|gcp`.
-3. `saber scan <target>`. Add `--json` to read results.
+3. `saber scan <target> --scan-only`. Add `--json` to read results. Without `--scan-only`, a scan at a terminal also sends code to a model and then waits on the dashboard.
 4. Report the findings **and the coverage section**. A tool that failed or was skipped means that area is unchecked, never that it is clean.
 5. Only when the user asks:
    - `saber triage` judges findings. `saber review` looks for logic flaws. Both send source code to a model.

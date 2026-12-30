@@ -35,18 +35,15 @@ You need Linux x86-64, Node 24+, Docker and git. Triage, review and model-writte
 ```sh
 git clone https://github.com/nebulaa/saber && cd saber
 npm ci && npm link          # puts `saber` on your PATH
+npm ci --prefix apps/dashboard
 saber tools pull            # pinned scanners and rules, several GB
-saber scan ./your-app
-saber triage                # the model judges each finding
+saber scan ./your-app       # scans, has the model judge the findings, opens the dashboard
 saber fix                   # fixes, committed in a separate clone
 ```
 
-Then browse the results:
+At a terminal, `saber scan` goes on to triage source findings, which sends code to your model, and then opens the dashboard until you press Ctrl+C. `--no-llm` or `--offline` skips triage, and `--scan-only` skips both. Scripts, CI jobs, `--json` and baseline scans only scan.
 
-```sh
-npm ci --prefix apps/dashboard
-saber dashboard             # local only, read-only, token protected
-```
+`saber triage` and `saber dashboard` do each step on its own. The dashboard is local only, read-only and token protected.
 
 ## What it scans
 
@@ -95,7 +92,7 @@ flowchart LR
 | Command | Does |
 |---|---|
 | `saber plan <target>` | shows what would run |
-| `saber scan <target>` | runs the scanners |
+| `saber scan <target>` | runs the scanners; at a terminal, then triages and opens the dashboard |
 | `saber findings` | lists results |
 | `saber triage` | the model judges findings |
 | `saber review` | the model looks for logic flaws, such as missing authorization |
@@ -158,7 +155,7 @@ Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 ## What leaves your machine
 
 - `scan`: package names and versions go to api.osv.dev; vulnerability data, the known-exploited list, EPSS scores and Kubescape policies are downloaded. `--offline` skips tools that need the network.
-- `triage`: code around each finding, and functions it calls, go to your model.
+- `triage`, and `scan` at a terminal: code around each finding, and functions it calls, go to your model. `scan --no-llm` avoids that.
 - `review`: source files that handle input or access control go to your model, up to `--limit` chunks.
 - `fix`: each file being fixed goes to your model in full. `--no-llm` avoids that.
 - `mcp`: Saber sends nothing, but the app you connect usually sends what it reads to its model.

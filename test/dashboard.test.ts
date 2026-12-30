@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { coverage, toWork } from "../apps/dashboard/lib/actions.ts";
 import { assessed, latestRun, type Assessed } from "../apps/dashboard/lib/db.ts";
+import { afterScan, browserCommand } from "../packages/cli/after.ts";
 import { freePort, scopeOf } from "../packages/cli/dashboard.ts";
 import { openStore } from "../packages/core/store.ts";
 import { SCOPE_NOTES, type Finding, type Plan } from "../packages/core/types.ts";
@@ -26,6 +27,21 @@ test("the scope is the directory and its parents up to the repository root", () 
   assert.deepEqual(scopeOf(inner), [inner], "outside a repository, only the directory itself");
   mkdirSync(join(top, "repo/.git"));
   assert.deepEqual(scopeOf(inner), [inner, join(top, "repo/src"), join(top, "repo")]);
+});
+
+test("a scan goes on to triage and the dashboard only when a person is watching", () => {
+  assert.deepEqual(afterScan({}, "source", true), { triage: true, dashboard: true });
+  assert.deepEqual(afterScan({}, "image", true), { triage: false, dashboard: true });
+  for (const opt of [{ "no-llm": true }, { offline: true }]) assert.deepEqual(afterScan(opt, "source", true), { triage: false, dashboard: true });
+  const neither = { triage: false, dashboard: false };
+  assert.deepEqual(afterScan({}, "source", false), neither);
+  for (const opt of [{ json: true }, { "scan-only": true }, { "new-only": true }, { baseline: "b.json" }]) assert.deepEqual(afterScan(opt, "source", true), neither);
+});
+
+test("a browser is opened only where there is one", () => {
+  assert.equal(browserCommand({ DISPLAY: ":0" }, "6.6.0-microsoft-standard-WSL2")?.[0], "rundll32.exe");
+  assert.deepEqual(browserCommand({ DISPLAY: ":0" }, "6.8.0-generic"), ["xdg-open"]);
+  assert.equal(browserCommand({}, "6.8.0-generic"), undefined);
 });
 
 test("a port in use is skipped for a later free one", async () => {
