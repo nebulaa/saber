@@ -34,12 +34,12 @@ You need Linux x86-64, Node 24+, Docker and git. Triage, review and model-writte
 
 ```sh
 git clone https://github.com/nebulaa/saber && cd saber
-npm ci && npm link          # puts `saber` on your PATH
-npm ci --prefix apps/dashboard
-saber tools pull            # pinned scanners and rules, several GB
+./install.sh                # puts `saber` on your PATH, pulls pinned scanners and rules (several GB)
 saber scan ./your-app       # scans, has the model judge the findings, opens the dashboard
 saber fix                   # fixes, committed in a separate clone
 ```
+
+`./install.sh --skip-tools` leaves the scanners out; `saber tools pull` gets them later.
 
 At a terminal, `saber scan` goes on to triage source findings, which sends code to your model, and then opens the dashboard until you press Ctrl+C. `--no-llm` or `--offline` skips triage, and `--scan-only` skips both. Scripts, CI jobs, `--json` and baseline scans only scan.
 
