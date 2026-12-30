@@ -171,7 +171,7 @@ Then ask: *"Scan this repository with Saber and tell me what was not covered."*
 - The scope `rateLimit` is not applied to garak.
 - Kubernetes API servers on `127.0.0.1` (kind, k3d) and kubeconfigs that call a login plugin do not work.
 - Prowler runs only for user id 1000, and Azure only with service principal variables.
-- Test, example, vendored and built code (`dist`, `.next` and similar) is ranked "low", not hidden.
+- Test, example, vendored and built code (`dist`, `.next` and similar) is ranked "low", not hidden. Dependency advisories found under vendored or built directories keep their rank, because that is often what gets deployed.
 - Development dependencies in `uv.lock` are not ranked down, because OSV-Scanner does not mark them.
 - Developed on WSL2 with Docker Desktop. The image vulnerability database takes about 4 GB.
 

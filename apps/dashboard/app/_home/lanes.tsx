@@ -9,6 +9,7 @@ const LANES: [kind: Kind, title: string, about: string, none: string][] = [
   ["dependencies", "Upgrade", "Vulnerable packages", "packages to upgrade"],
   ["code", "Change code", "Flaws in the source", "code to change"],
   ["config", "Harden", "Pipelines and infrastructure", "configuration to harden"],
+  ["licences", "Check licences", "Terms that may not suit you", "licences to check"],
 ];
 const href = (id: string) => `/?${new URLSearchParams({ item: id })}`;
 const or = new Intl.ListFormat("en", { type: "disjunction" });
@@ -61,7 +62,7 @@ function Detail({ a, run }: { a: Action; run: Run }) {
       <h2>{a.title}</h2>
       <p className="step">{a.step}</p>
       <Fix a={a} />
-      <h3>{a.kind === "dependencies" ? `Advisories in ${a.places[0].path}` : "Where"}</h3>
+      <h3>{a.kind === "dependencies" ? `Advisories in ${a.places[0].path}` : a.kind === "licences" ? "Packages" : "Where"}</h3>
       <Places a={a} run={run} max={12} />
       {a.detail && <><h3>What the scanner said</h3><p className="said">{a.detail}</p></>}
       {single && <><h3>Not a real problem?</h3><Command text={`saber accept ${a.id} --run ${run.id} --false-positive --reason "why"`} /></>}

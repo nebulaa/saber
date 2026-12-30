@@ -1,6 +1,6 @@
 import type { Run } from "../../../../packages/core/store.ts";
-import type { Action, Work } from "../../lib/actions.ts";
-import { epssPct, incomplete } from "../../lib/ui.tsx";
+import { coverage, MAX_IDS, type Action, type Work } from "../../lib/actions.ts";
+import { epssPct } from "../../lib/ui.tsx";
 import { Copy } from "./copy.tsx";
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
@@ -17,8 +17,14 @@ export function ago(iso: string): string {
 export const urgent = (a: Action) => a.kev || a.severity === "critical" || a.severity === "high" || a.title.endsWith("known malicious");
 
 export const spot = (p: Action["places"][number]) => `${p.path}${p.line ? `:${p.line}` : ""}`;
-export const unit = (a: Action) => (a.kind === "dependencies" ? plural(a.places.length, "advisory", "advisories") : plural(a.places.length, "place"));
-export const where = (a: Action) => (a.kind === "dependencies" ? `${a.places[0].path}, ${unit(a)}` : a.places.length === 1 ? spot(a.places[0]) : unit(a));
+export const pkg = (p: Action["places"][number]) => (p.package ? `${p.package.name} ${p.package.version}` : spot(p));
+export const unit = (a: Action) =>
+  a.kind === "dependencies" ? plural(a.places.length, "advisory", "advisories") : plural(a.places.length, a.kind === "licences" ? "package" : "place");
+export const where = (a: Action) => {
+  if (a.kind === "dependencies") return `${a.places[0].path}, ${unit(a)}`;
+  if (a.places.length > 1) return unit(a);
+  return a.kind === "licences" ? `${pkg(a.places[0])} in ${a.places[0].path}` : spot(a.places[0]);
+};
 
 export const Dot = ({ a }: { a: Action }) => <span className={`dot dot-${a.severity}`} aria-hidden="true" />;
 
@@ -40,6 +46,7 @@ export function Fix({ a }: { a: Action }) {
   return (
     <div className="fix">
       <Command text={a.command} />
+      {a.covers !== undefined && <p className="fine">This command fixes {a.covers === MAX_IDS ? "the first " : ""}{a.covers} of {plural(a.places.length, "place")}.</p>}
       <p className="fine">Proposes a fix on a separate branch and rescans it. Code fixes send the affected file to the model.</p>
     </div>
   );
@@ -52,8 +59,9 @@ export function Places({ a, run, max = 8 }: { a: Action; run: Run; max?: number 
     <ul className="places">
       {a.places.slice(0, max).map((p) => (
         <li key={p.fingerprint}>
-          <a href={`${base}/${encodeURIComponent(p.fingerprint)}`}>{a.kind === "dependencies" ? p.ruleId : spot(p)}</a>
-          {a.kind === "dependencies" && <span>{p.title.replace(/^\S+ \S+: /, "")}</span>}
+          <a href={`${base}/${encodeURIComponent(p.fingerprint)}`}>{a.kind === "dependencies" ? p.ruleId : a.kind === "licences" ? pkg(p) : spot(p)}</a>
+          {a.kind === "dependencies" && <span>{a.unfixed?.includes(p.ruleId) && <b>Not cleared by the upgrade. </b>}{p.title.replace(/^\S+ \S+: /, "")}</span>}
+          {a.kind === "licences" && <span>{p.path}</span>}
         </li>
       ))}
       {rest > 0 && <li className="more"><details><summary>{rest} more</summary><Places a={{ ...a, places: a.places.slice(max) }} run={run} max={Infinity} /></details></li>}
@@ -63,9 +71,16 @@ export function Places({ a, run, max = 8 }: { a: Action; run: Run; max?: number 
 
 /** Never let an empty list read as a clean bill of health. */
 export function Coverage({ run }: { run: Run }) {
-  if (!incomplete(run.tools)) return null;
-  const n = run.tools.filter((t) => ["failed", "partial", "skipped"].includes(t.status)).length;
-  return <p className="gap">{plural(n, "check")} did not finish, so this list may be missing something. <a href={`/runs/${run.id}#coverage`}>See which</a></p>;
+  const { ran, unfinished, gaps } = coverage(run);
+  if (ran && !unfinished && !gaps.length) return null;
+  return (
+    <div className="gap">
+      {!ran && <p>No check ran on this target.</p>}
+      {unfinished > 0 && <p>{plural(unfinished, "check")} did not finish.</p>}
+      {gaps.length > 0 && <><p>Not covered:</p><ul>{gaps.map((g) => <li key={g}>{g}</li>)}</ul></>}
+      <p>This list may be missing something. <a href={`/runs/${run.id}#coverage`}>See what was checked</a></p>
+    </div>
+  );
 }
 
 export function Hidden({ run, work }: { run: Run; work: Work }) {
@@ -85,9 +100,10 @@ export function Hidden({ run, work }: { run: Run; work: Work }) {
 }
 
 export function Nothing({ run, work }: { run: Run; work: Work }) {
+  const { ran, unfinished, gaps } = coverage(run);
   return (
     <div className="empty">
-      <h1>{incomplete(run.tools) ? "Nothing to fix in what was checked" : "Nothing needs fixing"}</h1>
+      <h1>{!ran ? "Nothing was checked" : unfinished || gaps.length ? "Nothing to fix in what was checked" : "Nothing needs fixing"}</h1>
       <p>Scanned {ago(run.startedAt)}.</p>
       <Coverage run={run} />
       <Hidden run={run} work={work} />

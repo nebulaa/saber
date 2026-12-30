@@ -1,9 +1,10 @@
 /** Turns a run's findings into units of work: one entry per thing a person would do, not per scanner hit. */
-import { groupDependencies } from "../../../packages/core/group.ts";
-import { SEVERITIES, type Finding, type Severity } from "../../../packages/core/types.ts";
+import { compareVersions, groupDependencies } from "../../../packages/core/group.ts";
+import type { Run } from "../../../packages/core/store.ts";
+import { SCOPE_NOTES, SEVERITIES, type Finding, type Severity } from "../../../packages/core/types.ts";
 import type { Assessed } from "./db.ts";
 
-export type Kind = "credentials" | "dependencies" | "code" | "config";
+export type Kind = "credentials" | "dependencies" | "code" | "config" | "licences";
 
 export interface Action {
   /** Fingerprint of the first place, so links survive a reload. */
@@ -21,6 +22,10 @@ export interface Action {
   detail?: string;
   /** A command that attempts the fix. Absent when only a person can do it. */
   command?: string;
+  /** Set when the command takes only some of the places. */
+  covers?: number;
+  /** Advisories the suggested upgrade does not clear, by rule id. */
+  unfixed?: string[];
 }
 
 export interface Work {
@@ -67,9 +72,9 @@ const WEAKNESSES: Record<string, Guide> = {
   "CWE-943": ["Stop request data reaching query operators", "Cast values to the type you expect before they reach the database query."],
 };
 
-const KIND: Partial<Record<Finding["category"], Kind>> = { secret: "credentials", dependency: "dependencies", license: "dependencies", ci: "config", iac: "config", dockerfile: "config", cloud: "config" };
+const KIND: Partial<Record<Finding["category"], Kind>> = { secret: "credentials", dependency: "dependencies", license: "licences", ci: "config", iac: "config", dockerfile: "config", cloud: "config" };
 const FIXABLE = ["sast", "ci", "iac", "dockerfile"];
-const MAX_IDS = 12;
+export const MAX_IDS = 12;
 
 const rank = (s: Severity) => SEVERITIES.indexOf(s);
 const malicious = (f: Finding) => f.ruleId.startsWith("MAL-");
@@ -86,15 +91,26 @@ function hiddenBecause(f: Assessed): string | undefined {
   // The same exception the gate makes: these count wherever they are and however they are ranked.
   if (f.kev || malicious(f)) return;
   if (f.category === "suppression") return "scanner suppressions";
-  if (f.context) return "in test, example or vendored code";
+  if (f.context) return f.context;
   if (rank(f.severity) > rank("medium")) return "low severity";
 }
 
 function describe(f: Assessed): { key: string; guide: Guide; guided: boolean } {
+  if (f.category === "license") return { key: `license|${f.ruleId}`, guided: true, guide: [`Review packages under ${f.ruleId}`, "Check that the licence terms suit how you ship. Replace the package, or record why it is acceptable."] };
   if (f.category === "secret") return { key: `secret|${f.ruleId}`, guided: true, guide: [`Rotate the exposed credential: ${words(f.ruleId)}`, "Revoke it with the provider first, then remove it from the code. Deleting the line is not enough if it was ever committed. If it is a dummy value, mark it as a false positive."] };
   const guide = RULES.find(([re]) => re.test(f.ruleId))?.[1] ?? (f.category === "sast" && !f.tools.includes("ai-review") ? WEAKNESSES[f.cwe ?? ""] : undefined);
   if (guide) return { key: `${f.category}|${guide[0]}`, guide, guided: true };
   return { key: `${f.category}|${f.ruleId}|${f.title}`, guided: false, guide: [sentence(f.title) || f.ruleId, "Open the finding for the evidence, then fix it or record why it is acceptable."] };
+}
+
+/** What this run cannot vouch for. An empty list of actions means little unless all of these are empty. */
+export function coverage(run: Pick<Run, "tools" | "plan">) {
+  const scope: string[] = Object.values(SCOPE_NOTES);
+  return {
+    ran: run.tools.some((t) => t.status === "ran" || t.status === "partial"),
+    unfinished: run.tools.filter((t) => ["failed", "partial", "skipped"].includes(t.status)).length,
+    gaps: run.plan.uncovered.filter((u) => !scope.includes(u)),
+  };
 }
 
 export function toWork(findings: Assessed[], runId: number, target: string): Work {
@@ -107,11 +123,12 @@ export function toWork(findings: Assessed[], runId: number, target: string): Wor
   }
 
   // `saber fix` works on scanned directories only, and only our own ids may reach a command people paste.
+  const safe = (places: Assessed[]) => places.map((p) => p.fingerprint).filter((id) => /^[0-9a-f]{8,64}$/.test(id));
   const command = (places: Assessed[]) => {
-    const ids = places.map((p) => p.fingerprint).filter((id) => /^[0-9a-f]{8,64}$/.test(id)).slice(0, MAX_IDS);
+    const ids = safe(places).slice(0, MAX_IDS);
     return target.startsWith("/") && ids.length ? `saber fix --run ${runId} ${ids.join(" ")}` : undefined;
   };
-  const build = (places: Assessed[], a: Pick<Action, "kind" | "title" | "step" | "detail" | "command">): Action => ({
+  const build = (places: Assessed[], a: Pick<Action, "kind" | "title" | "step" | "detail" | "command" | "covers" | "unfixed">): Action => ({
     ...a,
     id: places[0].fingerprint,
     severity: places.reduce<Severity>((s, p) => (rank(p.severity) < rank(s) ? p.severity : s), "info"),
@@ -134,11 +151,25 @@ export function toWork(findings: Assessed[], runId: number, target: string): Wor
       actions.push(build(places, { kind: "dependencies", title: `Remove ${name}: known malicious`, step: "Uninstall it, then rotate any credential the machine that installed it could read." }));
       continue;
     }
+    // Never offer an "upgrade" that is not above what is installed.
+    const newer = (version?: string) => !!version && compareVersions(version, g.version) > 0;
+    const to = newer(g.fixed) ? g.fixed : undefined;
+    const left = to ? undecided.filter((f) => same(f) && !newer(f.package?.fixed)) : [];
+    const unfixed = [...new Set(left.map((f) => f.ruleId))];
+    const listed = `${unfixed.slice(0, 5).join(", ")}${unfixed.length > 5 ? ` and ${unfixed.length - 5} more` : ""}`;
+    // Said in the title when one of the advisories that put this action on the list stays.
+    const remain = new Set(places.filter((p) => unfixed.includes(p.ruleId)).map((p) => p.ruleId));
+    const except = remain.size === 0 ? "" : remain.size === 1 ? `, but ${[...remain][0]} stays` : `, but ${remain.size} advisories stay`;
     actions.push(build(places, {
       kind: "dependencies",
-      title: g.fixed ? `Upgrade ${g.name} to ${g.fixed}` : `Replace ${name}: no fix released`,
-      step: g.fixed ? `You have ${g.version}. ${g.fixed} or later clears every advisory that has a known fix.` : "No fixed version is listed. Move to another package, or accept the risk with an expiry date.",
-      command: g.fixed && /(^|\/)requirements[^/]*\.txt$/.test(g.path) ? command(places.filter((p) => p.package?.fixed).slice(0, 1)) : undefined,
+      title: to ? `Upgrade ${g.name} to ${to}${except}` : g.fixed ? `Check ${name}: no newer fixed version listed` : `Replace ${name}: no fix released`,
+      step: !to
+        ? g.fixed ? `The listed fix, ${g.fixed}, is not above the version you have. Read the advisories to find a safe version.` : "No fixed version is listed. Move to another package, or accept the risk with an expiry date."
+        : unfixed.length
+          ? `You have ${g.version}. ${to} or later does not clear ${listed}: no newer fixed version is listed. Replace the package, or accept that risk with an expiry date.`
+          : `You have ${g.version}. ${to} or later clears every advisory listed for it.`,
+      command: to && /(^|\/)requirements[^/]*\.txt$/.test(g.path) ? command(places.filter((p) => newer(p.package?.fixed)).slice(0, 1)) : undefined,
+      unfixed: unfixed.length ? unfixed : undefined,
     }));
   }
 
@@ -152,10 +183,14 @@ export function toWork(findings: Assessed[], runId: number, target: string): Wor
   }
   for (const { places, guide: [title, step], guided } of groups.values()) {
     const [first] = places;
+    const fixable = FIXABLE.includes(first.category) ? places.filter((p) => p.line !== undefined) : [];
+    const offered = command(fixable);
+    const covers = Math.min(safe(fixable).length, MAX_IDS);
     actions.push(build(places, {
       kind: KIND[first.category] ?? "code", title, step,
-      detail: first.category !== "secret" && (guided || sentence(first.title) !== first.title.replace(/\.$/, "")) ? first.title : undefined,
-      command: FIXABLE.includes(first.category) ? command(places.filter((p) => p.line !== undefined)) : undefined,
+      detail: first.category !== "secret" && first.category !== "license" && (guided || sentence(first.title) !== first.title.replace(/\.$/, "")) ? first.title : undefined,
+      command: offered,
+      covers: offered && covers < places.length ? covers : undefined,
     }));
   }
 

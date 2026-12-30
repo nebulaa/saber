@@ -28,6 +28,8 @@ main summary { cursor: pointer; }
 .places .more > details { width: 100%; }
 .places summary { color: var(--muted); }
 .gap { background: light-dark(#fff5e8, #2b2115); border-radius: 8px; padding: 10px 14px; margin: 16px 0; font-size: 14px; }
+.gap p { margin: 0; }
+.gap ul { margin: 2px 0 6px; padding-left: 20px; overflow-wrap: anywhere; }
 .hidden-note { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 20px; margin-top: 40px; font-size: 13px; color: var(--muted); }
 .hidden-note a { color: inherit; }
 .hidden-note ul { list-style: none; margin: 8px 0 0; padding: 0; }

@@ -3,11 +3,11 @@ import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { toWork } from "../apps/dashboard/lib/actions.ts";
+import { coverage, toWork } from "../apps/dashboard/lib/actions.ts";
 import { assessed, latestRun, type Assessed } from "../apps/dashboard/lib/db.ts";
 import { scopeOf } from "../packages/cli/dashboard.ts";
 import { openStore } from "../packages/core/store.ts";
-import type { Finding, Plan } from "../packages/core/types.ts";
+import { SCOPE_NOTES, type Finding, type Plan } from "../packages/core/types.ts";
 
 process.env.SABER_HOME = mkdtempSync(join(tmpdir(), "saber-dash-"));
 
@@ -74,4 +74,44 @@ test("commands are offered only where saber fix can act, and only with safe ids"
   assert.equal(command(finding({ category: "secret" })), undefined);
   assert.equal(command(advisory("2", { path: "package-lock.json" })), undefined);
   assert.match(command(advisory("2"))!, /^saber fix --run 7 [0-9a-f]{16}$/);
+});
+
+test("coverage gaps are reported, standing scope notes are not", () => {
+  const ran = { tool: "a", domain: "code" as const, status: "ran" as const, findings: 0, ms: 0 };
+  const plan = (...uncovered: string[]): Plan => ({ hash: "h", steps: [], uncovered });
+  assert.deepEqual(coverage({ tools: [ran], plan: plan(...Object.values(SCOPE_NOTES)) }), { ran: true, unfinished: 0, gaps: [] });
+  const gap = "1 file(s) not scanned: big.bin (too large)";
+  assert.deepEqual(coverage({ tools: [ran], plan: plan(SCOPE_NOTES.dirs, gap) }).gaps, [gap]);
+  assert.equal(coverage({ tools: [{ ...ran, status: "not-applicable" }], plan: plan() }).ran, false);
+  assert.equal(coverage({ tools: [ran, { ...ran, status: "failed" }], plan: plan() }).unfinished, 1);
+});
+
+test("an upgrade is never offered at or below the installed version", () => {
+  const [action] = toWork([advisory("0.9")], 7, "/repo").actions;
+  assert.equal(action.title, "Check lib 1.0: no newer fixed version listed");
+  assert.equal(action.command, undefined);
+});
+
+test("an upgrade says which advisories it does not clear", () => {
+  const [action] = toWork([advisory("2"), advisory(undefined, { severity: "critical", ruleId: "CVE-open" })], 7, "/repo").actions;
+  assert.equal(action.title, "Upgrade lib to 2, but CVE-open stays");
+  assert.match(action.step, /does not clear CVE-open/);
+  assert.deepEqual([action.severity, action.unfixed], ["critical", ["CVE-open"]]);
+});
+
+test("a command that takes only some places says how many", () => {
+  const many = Array.from({ length: 15 }, () => finding({ cwe: "CWE-89" }));
+  assert.equal(toWork(many, 7, "/repo").actions[0].covers, 12);
+  assert.equal(toWork(many.slice(0, 12), 7, "/repo").actions[0].covers, undefined);
+});
+
+test("findings left out are labelled with their own context", () => {
+  const { hidden } = toWork([finding({ severity: "low", context: "development dependency" }), finding({ severity: "low", context: "test code" })], 7, "/repo");
+  assert.deepEqual(hidden.map((h) => h.reason).sort(), ["development dependency", "test code"]);
+});
+
+test("licence findings are not listed as vulnerable packages", () => {
+  const licence = finding({ category: "license", ruleId: "AGPL-3.0", severity: "medium", line: undefined, path: "package-lock.json", package: { name: "lib", version: "1.0", ecosystem: "npm" } });
+  const [action] = toWork([licence], 7, "/repo").actions;
+  assert.deepEqual([action.kind, action.title, action.command], ["licences", "Review packages under AGPL-3.0", undefined]);
 });

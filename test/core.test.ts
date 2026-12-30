@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { detect } from "../packages/core/detect.ts";
 import { snapshot, walk } from "../packages/core/files.ts";
 import { merge } from "../packages/core/findings.ts";
+import { compareVersions } from "../packages/core/group.ts";
 import { loadLock } from "../packages/core/lock.ts";
 import { makePlan } from "../packages/core/plan.ts";
 import { rankByContext } from "../packages/core/noise.ts";
@@ -139,4 +140,29 @@ test("framework build output is ranked down, but a secret baked into it is not",
   assert.deepEqual([rankByContext(f).severity, rankByContext(f).context], ["low", "vendored or built code"]);
   assert.equal(rankByContext({ ...f, category: "secret" }).severity, "high");
   for (const path of ["src/next/a.js", "build/a.js", "out/a.js", ".nextcloud/a.js"]) assert.equal(rankByContext({ ...f, path }).severity, "high", path);
+});
+
+test("a dependency in build output keeps its rank, but one in test code does not", () => {
+  const f = { fingerprint: "x", tools: ["grype"], domain: "supply-chain" as const, category: "dependency" as const, ruleId: "CVE-1", title: "t", severity: "critical" as const };
+  for (const path of ["app/.output/server/node_modules/ws/package.json", "app/.next/standalone/node_modules/ws/package.json", "vendor/x/go.mod"])
+    assert.deepEqual([rankByContext({ ...f, path }).severity, rankByContext({ ...f, path }).context], ["critical", undefined], path);
+  assert.equal(rankByContext({ ...f, path: "test/app/requirements.txt" }).severity, "low");
+});
+
+test("pre-releases sort before their release, and distribution versions are unaffected", () => {
+  const ordered = [
+    ["2.0.0.dev1", "2.0.0a1", "2.0.0b2", "2.0.0rc1", "2.0.0", "2.0.0.post1", "2.0.1"],
+    ["1.0.0-alpha", "1.0.0-beta.2", "1.0.0-rc.1", "1.0.0"],
+    ["2.0.0rc1", "2.0"],
+    ["1.1.1", "1.1.1a", "1.1.1w-r1"],
+    ["1.0_rc1-r0", "1.0-r0", "1.0-r1"],
+    ["1.0~rc1-1", "1.0-1", "1.0-1+deb12u1"],
+    ["1.2.3-1.el9", "0:1.2.3-2.el9", "1:1.0-1.el9"],
+    ["v1.2.3", "1.2.4-0.20220101120000-abcdefabcdef", "v1.2.4"],
+  ];
+  for (const list of ordered)
+    for (let i = 1; i < list.length; i++) {
+      assert.ok(compareVersions(list[i - 1], list[i]) < 0, `${list[i - 1]} < ${list[i]}`);
+      assert.ok(compareVersions(list[i], list[i - 1]) > 0, `${list[i]} > ${list[i - 1]}`);
+    }
 });

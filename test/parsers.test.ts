@@ -43,3 +43,18 @@ test("a version-tag pin ranks below a branch, and assert checks are informationa
   assert.equal(severity("zizmor", sarif("zizmor/unpinned-uses", "google/x@master")), "high");
   assert.equal(severity("opengrep", sarif("rules.gitlab.python.assert.python_assert_rule-assert-used", "")), "info");
 });
+
+test("the OSV fix comes from the range that holds the installed version", () => {
+  const fixedFor = (version: string, ...events: object[][]) => {
+    const vuln = { id: "GHSA-1", affected: events.map((e) => ({ package: { name: "lib" }, ranges: [{ type: "ECOSYSTEM", events: e }] })) };
+    const raw = JSON.stringify({ results: [{ source: { path: "/src/requirements.txt" }, packages: [{ package: { name: "lib", version, ecosystem: "PyPI" }, groups: [{ ids: ["GHSA-1"], max_severity: "9" }], vulnerabilities: [vuln] }] }] });
+    return TOOLS.find((t) => t.id === "osv-scanner")!.parse(raw, 1).findings[0].package!.fixed;
+  };
+  const old = [{ introduced: "0" }, { fixed: "1.5" }];
+  const current = [{ introduced: "2.0" }, { fixed: "2.3" }];
+  assert.equal(fixedFor("2.1", old, current), "2.3");
+  assert.equal(fixedFor("1.0", old, current), "1.5");
+  assert.equal(fixedFor("2.1", [...old, ...current]), "2.3");
+  assert.equal(fixedFor("3.1", old, [{ introduced: "3.0" }]), undefined, "no fix for this branch");
+  assert.equal(fixedFor("2.5", old, current), undefined, "never a version below the installed one");
+});

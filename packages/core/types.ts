@@ -1,6 +1,14 @@
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
+/** Coverage notes that describe what a kind of scan is, not something this run missed. */
+export const SCOPE_NOTES = {
+  targets: "running systems (web, image, cloud, LLM) are separate targets and are not covered by a source scan",
+  dirs: "git history, node_modules and virtualenvs are not scanned",
+  hosts: "node and control-plane host settings (need the Kubescape operator or kube-bench)",
+  logins: "pages behind a login are only tested if the tool can reach them without one",
+};
+
 export type Domain = "code" | "supply-chain" | "build" | "artifact" | "test" | "cloud" | "ai";
 export type Category = "sast" | "secret" | "dependency" | "license" | "iac" | "dockerfile" | "ci" | "suppression" | "dast" | "cloud" | "ai" | "model";
 
