@@ -35,7 +35,7 @@ test("a scan goes on to triage and the dashboard only when a person is watching"
   for (const opt of [{ "no-llm": true }, { offline: true }]) assert.deepEqual(afterScan(opt, "source", true), { triage: false, dashboard: true });
   const neither = { triage: false, dashboard: false };
   assert.deepEqual(afterScan({}, "source", false), neither);
-  for (const opt of [{ json: true }, { "scan-only": true }, { "new-only": true }, { baseline: "b.json" }]) assert.deepEqual(afterScan(opt, "source", true), neither);
+  for (const opt of [{ json: true }, { failing: true }, { "scan-only": true }, { "new-only": true }, { baseline: "b.json" }]) assert.deepEqual(afterScan(opt, "source", true), neither);
 });
 
 test("a browser is opened only where there is one", () => {

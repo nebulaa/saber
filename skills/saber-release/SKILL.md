@@ -19,12 +19,12 @@ A loop that ends in one verdict: **pass**, **fail** or **incomplete**. The scan 
 1. Scan:
 
    ```sh
-   saber scan <target> --scan-only --json
+   saber scan <target> --scan-only --failing
    ```
 
-   Run it as that one command, with no redirect, pipe or chaining: an unattended session that allows `saber` commands can then run it. If the output is cut off, read the full copy your harness saved. Without one, run it again redirected to a new file outside the target. If neither works, the exit code still decides: 2 is **fail**, 4 is **incomplete**; say that the list of failing findings is partial.
+   Run it as that one command, with no redirect, pipe or chaining: an unattended session that allows `saber` commands can then run it. If the output is cut off, read the full copy your harness saved. Without one, the exit code still decides; say that the list of failing findings is partial.
 
-2. Read the exit code together with `failing` (fingerprints into `findings`), and `run.tools` and `run.plan.uncovered` (coverage):
+2. Read the exit code together with `failing` (what blocks: one entry per finding, or per vulnerable package with its `fingerprints`), and `tools` and `uncovered` (coverage):
 
    | Exit | `failing` | Next |
    |---|---|---|
@@ -59,7 +59,7 @@ End with:
 - the verdict, the target, the commit (and whether the tree has uncommitted changes), the run id and the threshold
 - what you fixed, and what still fails
 - if you changed code, whether the tests ran; when they did not, say so next to the verdict
-- a count by severity of the findings that did not block
+- the counts in `other`: findings that did not block, by severity
 - every tool that did not run and every `uncovered` line: these areas are unchecked, not clean
 
 On a pass, say that it covers this target and these tools only.

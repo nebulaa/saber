@@ -17,6 +17,7 @@ import { groupDependencies } from "../core/group.ts";
 import { assetProblem, dockerProblem, imageProblem, loadLock, pull } from "../core/lock.ts";
 import { prepare, scan, targetKey } from "../core/scan.ts";
 import { loadView } from "../core/view.ts";
+import { toFailing } from "../export/failing.ts";
 import { toHtml } from "../export/report.ts";
 import { toSarif } from "../export/sarif.ts";
 import { toSbom } from "../export/sbom.ts";
@@ -63,6 +64,7 @@ saber doctor                     check what can run here
   --fail-on <level>      exit 2 at this level and above (default: high)
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
   --scan-only            scan: stop after the results, without triage or the dashboard
+  --failing              scan: print compact JSON of only the findings that fail, and coverage
   --no-pr                fix: keep the fix in the clone, without offering a pull request
   --pr                   fix: exit 1 if a pull request cannot be opened
   --no-llm               scan: skip triage; fix: only what needs no model
@@ -91,6 +93,7 @@ const { values: opt, positionals } = parseArgs({
     port: { type: "string", default: "4411" },
     "no-llm": { type: "boolean", default: false },
     "scan-only": { type: "boolean", default: false },
+    failing: { type: "boolean", default: false },
     "skip-venv": { type: "boolean", default: false },
     target: { type: "string", multiple: true },
     all: { type: "boolean", default: false },
@@ -255,7 +258,9 @@ async function main(): Promise<number> {
       const verdict = gate(result.findings, {
         failOn: level(opt["fail-on"]), decisions: store.decisions(run.target), baseline: baseline && new Set(baseline.fingerprints),
       });
-      if (opt.json) out(JSON.stringify({ run, findings: result.findings, failing: verdict.failing.map((f) => f.fingerprint) }, null, 2));
+      // Not through `out`, which would rewrite characters inside JSON strings.
+      if (opt.failing) console.log(toFailing(run.id, result.findings, verdict.failing, run.tools, run.plan.uncovered));
+      else if (opt.json) out(JSON.stringify({ run, findings: result.findings, failing: verdict.failing.map((f) => f.fingerprint) }, null, 2));
       else if (baseline) {
         out(`New since the baseline of ${baseline.createdAt.slice(0, 10)} (known-exploited and malicious packages always count):`);
         printFindings(run.id, verdict.open);
