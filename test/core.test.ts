@@ -133,3 +133,10 @@ test("underscore-prefixed example folders rank as example code", () => {
   const f = { fingerprint: "", tools: ["t"], domain: "code" as const, category: "sast" as const, ruleId: "r", title: "t", severity: "high" as const };
   assert.equal(rankByContext({ ...f, path: "_examples/a/main.go" }).severity, "low");
 });
+
+test("framework build output is ranked down, but a secret baked into it is not", () => {
+  const f = { fingerprint: "x", tools: ["t"], domain: "code" as const, category: "sast" as const, ruleId: "r", title: "t", severity: "high" as const, path: "apps/web/.next/server/chunks/a.js" };
+  assert.deepEqual([rankByContext(f).severity, rankByContext(f).context], ["low", "vendored or built code"]);
+  assert.equal(rankByContext({ ...f, category: "secret" }).severity, "high");
+  for (const path of ["src/next/a.js", "build/a.js", "out/a.js", ".nextcloud/a.js"]) assert.equal(rankByContext({ ...f, path }).severity, "high", path);
+});

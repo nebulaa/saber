@@ -2,7 +2,8 @@ import type { Finding } from "./types.ts";
 
 const CONTEXTS: [string, RegExp][] = [
   ["test code", /(^|\/)(test|tests|__tests__|spec|specs|e2e|cypress|fixtures|testdata)\/|(^|\/)test_[^/]*\.py$|_test\.(go|py)$|\.(test|spec)\.[jt]sx?$/],
-  ["vendored or built code", /(^|\/)(vendor|vendors|third_party|bower_components|dist)\/|\.min\.(js|css)$/],
+  // Only names that are always build output: `build` and `out` can be source directories.
+  ["vendored or built code", /(^|\/)(vendor|vendors|third_party|bower_components|dist|\.next|\.nuxt|\.output|\.svelte-kit|\.angular|\.vercel)\/|\.min\.(js|css)$/],
   ["example code", /(^|\/)_?(examples?|samples?|docs)\//],
 ];
 
