@@ -249,6 +249,7 @@ Built. `saber mcp` serves stored results over stdio only, so there is no listene
 
 Next.js, reading through `core`. Started by `saber dashboard`.
 
+- Opens on what to fix in the repository it was started from: the latest scan of that directory, or of a parent up to the repository root. Findings with one remedy are one action (`lib/actions.ts`). What is left out is counted and linked, and known-exploited or malicious packages are never left out for being minor. Other targets are at `/runs`.
 - Views: overview by domain, **coverage** (what did not run), finding list and detail with evidence and verdict, assets, runs, fix and PR status.
 - Speed: server-side filtering and pagination, indexed SQLite, virtualized lists.
 - Safety: binds to 127.0.0.1, per-launch token, Host and Origin checks against DNS rebinding, findings rendered as text, no remote images or fonts.

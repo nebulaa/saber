@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { ROOT } from "../core/lock.ts";
 
 const APP = join(ROOT, "apps/dashboard");
@@ -18,9 +18,23 @@ function stale(): boolean {
   return Math.max(...[...sources, join(ROOT, "packages/core")].map(modified)) > statSync(built).mtimeMs;
 }
 
-/** Serves the read-only dashboard on 127.0.0.1 until interrupted. */
-export async function dashboard(port: number): Promise<number> {
+/** The directory and its parents up to the repository root, nearest first: the scans that describe where you are. */
+export function scopeOf(dir: string): string[] {
+  const start = realpathSync(dir);
+  const chain = [start];
+  while (!existsSync(join(chain.at(-1)!, ".git"))) {
+    const parent = dirname(chain.at(-1)!);
+    // Not in a repository, so a parent's scan is somebody else's.
+    if (parent === chain.at(-1)) return [start];
+    chain.push(parent);
+  }
+  return chain;
+}
+
+/** Serves the read-only dashboard on 127.0.0.1 until interrupted. It opens on the latest scan of `dir`. */
+export async function dashboard(port: number, dir = "."): Promise<number> {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid port: ${port}`);
+  const scope = scopeOf(dir);
   const next = join(APP, "node_modules/next/dist/bin/next");
   if (!existsSync(next)) {
     console.error(`The dashboard's dependencies are not installed. Run:\n\n  npm ci --prefix ${APP}\n`);
@@ -36,7 +50,7 @@ export async function dashboard(port: number): Promise<number> {
   const token = randomBytes(32).toString("base64url");
   const server = spawn(process.execPath, [join(APP, "server.mjs")], {
     cwd: APP,
-    env: { ...env, PORT: String(port), SABER_DASHBOARD_TOKEN: token },
+    env: { ...env, PORT: String(port), SABER_DASHBOARD_TOKEN: token, SABER_DASHBOARD_SCOPE: JSON.stringify(scope) },
     stdio: ["ignore", "inherit", "inherit", "ipc"],
   });
   let stopped = false;

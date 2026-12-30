@@ -13,6 +13,8 @@ export const VERDICTS = ["true_positive", "false_positive", "needs_review", "non
 export type Counts = Record<Severity, number>;
 export type Row = Finding & { verdict?: string; decision?: Decision };
 
+export type Assessed = Row & { /** Not reported by any earlier run of this target. */ isNew: boolean };
+
 export interface DependencyRow extends PackageGroup {
   /** Unique active decisions on advisories in this package. */
   decisions: Decision[];
@@ -92,6 +94,31 @@ export function run(id: string): Run | undefined {
   return read(undefined, (db) => {
     const row = db.prepare("SELECT * FROM runs WHERE id = ?").get(Number(id));
     return row && toRun(row);
+  });
+}
+
+/** Latest run of the first of these targets that has one. */
+export function latestRun(targets: string[]): Run | undefined {
+  return read(undefined, (db) => {
+    const latest = db.prepare("SELECT * FROM runs WHERE target = ? ORDER BY id DESC LIMIT 1");
+    for (const t of targets) {
+      const row = latest.get(t);
+      if (row) return toRun(row);
+    }
+  });
+}
+
+/** A whole run with what people, the model and earlier runs say about each finding. */
+export function assessed(runId: number): Assessed[] {
+  return read([], (db) => {
+    const target = targetOf(db, runId);
+    const decisions = activeDecisions(db, target);
+    const verdicts = new Map(db.prepare("SELECT fingerprint, json_extract(data, '$.verdict') v, max(id) FROM verdicts WHERE run_id = ? GROUP BY fingerprint").all(runId).map((r) => [clean(String(r.fingerprint)), clean(String(r.v))]));
+    const earlier = new Set(db.prepare("SELECT DISTINCT f.fingerprint FROM findings f JOIN runs r ON r.id = f.run_id WHERE r.target = ? AND r.id < ?").all(target, runId).map((r) => clean(String(r.fingerprint))));
+    return db.prepare("SELECT data FROM findings WHERE run_id = ? ORDER BY rowid").all(runId).map((r) => {
+      const f = parse<Finding>(r.data);
+      return { ...f, verdict: verdicts.get(f.fingerprint), decision: decisions.get(f.fingerprint), isNew: earlier.size > 0 && !earlier.has(f.fingerprint) };
+    });
   });
 }
 

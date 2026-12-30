@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Lock } from "./lock.ts";
 import { inScope } from "./target.ts";
-import type { Fingerprint, Plan, PlanStep, ToolAdapter, ToolContext } from "./types.ts";
+import { SCOPE_NOTES, type Fingerprint, type Plan, type PlanStep, type ToolAdapter, type ToolContext } from "./types.ts";
 
 type Detected = Fingerprint & { unlocked?: string[] };
 
@@ -34,12 +34,12 @@ export function makePlan(tools: ToolAdapter[], ctx: ToolContext & { fingerprint:
   if (kind === "source") {
     if (fp.unlocked?.length && !fp.manifests.length)
       uncovered.push(`dependencies declared without a lockfile: ${fp.unlocked.join(", ")}`);
-    uncovered.push("running systems (web, image, cloud, LLM) are separate targets and are not covered by a source scan");
+    uncovered.push(SCOPE_NOTES.targets);
   }
-  if (kind === "k8s") uncovered.push("node and control-plane host settings (need the Kubescape operator or kube-bench)");
+  if (kind === "k8s") uncovered.push(SCOPE_NOTES.hosts);
   if (kind === "source" && fp.manifests.some((m) => /(^|\/)pom\.xml$/.test(m)))
     uncovered.push("indirect dependencies are not resolved in projects with a pom.xml (resolving would contact URLs it names)");
-  if (kind === "web") uncovered.push("pages behind a login are only tested if the tool can reach them without one");
+  if (kind === "web") uncovered.push(SCOPE_NOTES.logins);
 
   const stable = JSON.stringify({
     kind, steps, assets: { files: lock.files, repos: lock.repos },

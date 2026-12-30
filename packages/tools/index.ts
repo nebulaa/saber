@@ -1,3 +1,4 @@
+import { compareVersions } from "../core/group.ts";
 import type { ParseResult, RawFinding, Severity, ToolAdapter } from "../core/types.ts";
 import { AI_TOOLS } from "./ai.ts";
 import { CLOUD_TOOLS } from "./cloud.ts";
@@ -101,6 +102,37 @@ const kingfisher: ToolAdapter = {
   },
 };
 
+/**
+ * The release that fixes the range the installed version is in. A package patched on several
+ * branches lists one fix per branch, and the first one can be older than what is installed.
+ * If no range can be matched to the version, the nearest fix above it.
+ */
+function osvFix(ranges: any[], version: string): string | undefined {
+  const containing: (string | undefined)[] = [];
+  const later: string[] = [];
+  const at = (e: any): string => e.introduced ?? e.fixed ?? e.last_affected ?? e.limit;
+  for (const range of ranges) {
+    if (range.type === "GIT") continue;
+    let from: string | undefined;
+    const within = (end: any) => {
+      if (from === undefined || (from !== "0" && compareVersions(version, from) < 0)) return;
+      if (end.fixed ? compareVersions(version, end.fixed) < 0 : !end.last_affected || compareVersions(version, end.last_affected) <= 0) containing.push(end.fixed);
+    };
+    for (const e of [...range.events].sort((a, b) => Number(at(b) === "0") - Number(at(a) === "0") || compareVersions(at(a), at(b)))) {
+      if (e.fixed && compareVersions(e.fixed, version) > 0) later.push(e.fixed);
+      if (e.introduced !== undefined) from = e.introduced;
+      else {
+        within(e);
+        from = undefined;
+      }
+    }
+    within({});
+  }
+  // Databases can disagree about one flaw: take the highest fix any of them gives for this version.
+  if (containing.length) return containing.filter((f) => f !== undefined).sort(compareVersions).at(-1);
+  return later.sort(compareVersions)[0];
+}
+
 const osv: ToolAdapter = {
   targets: ["source"],
   id: "osv-scanner",
@@ -122,13 +154,11 @@ const osv: ToolAdapter = {
           const vulns = p.vulnerabilities.filter((v: any) => group.ids.includes(v.id));
           const id: string = group.ids.find((i: string) => i.startsWith("MAL-")) ?? group.aliases?.find((a: string) => a.startsWith("CVE-")) ?? group.ids[0];
           const score = Number(group.max_severity);
-          const fixed = vulns
+          const ranges = vulns
             .flatMap((v: any) => v.affected ?? [])
             .filter((a: any) => a.package?.name?.toLowerCase() === p.package.name.toLowerCase())
-            .flatMap((a: any) => a.ranges ?? [])
-            .filter((r: any) => r.type !== "GIT")
-            .flatMap((r: any) => r.events)
-            .find((e: any) => e.fixed)?.fixed;
+            .flatMap((a: any) => a.ranges ?? []);
+          const fixed = osvFix(ranges, p.package.version);
           findings.push({
             category: "dependency",
             ruleId: id,

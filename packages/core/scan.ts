@@ -12,7 +12,7 @@ import { startRelay } from "./relay.ts";
 import { runTool } from "./runner.ts";
 import { openStore } from "./store.ts";
 import { parseTarget, saveImage } from "./target.ts";
-import type { Finding, RawFinding, Target, ToolAdapter, ToolContext, ToolRun } from "./types.ts";
+import { SCOPE_NOTES, type Finding, type RawFinding, type Target, type ToolAdapter, type ToolContext, type ToolRun } from "./types.ts";
 
 export interface ScanOptions {
   offline?: boolean;
@@ -32,7 +32,7 @@ export function prepare(tools: ToolAdapter[], input: string, options: ScanOption
   const ctx: ToolContext & { fingerprint: typeof fingerprint } = { target, fingerprint, offline: options.offline ?? false };
   const plan = makePlan(tools, ctx, lock);
   if (skipped.length) plan.uncovered.push(`${skipped.length} file(s) not scanned: ${skipped.slice(0, 5).join(", ")}`);
-  if (target.dir) plan.uncovered.push("git history, node_modules and virtualenvs are not scanned");
+  if (target.dir) plan.uncovered.push(SCOPE_NOTES.dirs);
   // Reject a planted policy before any tool runs. The default needs no file.
   const licensePolicy = loadLicensePolicy(options.licensePolicy, target.dir);
   return { target, files, lock, ctx, plan, licensePolicy, oversized: skipped.filter((s) => s.endsWith("(too large)")).length, virtualenvs: skipped.filter((s) => s.endsWith("(virtualenv)")).length };
