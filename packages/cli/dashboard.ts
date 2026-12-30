@@ -4,6 +4,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { ROOT } from "../core/lock.ts";
+import { browserCommand } from "./after.ts";
 
 const APP = join(ROOT, "apps/dashboard");
 
@@ -48,8 +49,20 @@ export async function freePort(first: number): Promise<number> {
   throw new Error(`ports ${first} to ${last} are all in use; choose another with --port`);
 }
 
-/** Serves the read-only dashboard on 127.0.0.1 until interrupted. It opens on the latest scan of `dir`. */
-export async function dashboard(wanted: number, dir = "."): Promise<number> {
+function openBrowser(url: string) {
+  const [command, ...args] = browserCommand() ?? [];
+  if (!command) return;
+  const child = spawn(command, [...args, url], { stdio: "ignore", detached: true });
+  // The URL is printed as well, so a browser that does not open is not an error.
+  child.once("error", () => {});
+  child.unref();
+}
+
+/**
+ * Serves the read-only dashboard on 127.0.0.1 until interrupted. It opens on the latest scan of `dir`,
+ * or on `page`. With `open`, it also opens a browser there.
+ */
+export async function dashboard(wanted: number, dir = ".", { page = "/", open = false } = {}): Promise<number> {
   if (!Number.isInteger(wanted) || wanted < 1 || wanted > 65535) throw new Error(`invalid port: ${wanted}`);
   const scope = scopeOf(dir);
   const next = join(APP, "node_modules/next/dist/bin/next");
@@ -67,9 +80,11 @@ export async function dashboard(wanted: number, dir = "."): Promise<number> {
   const port = await freePort(wanted);
   if (port !== wanted) console.error(`Port ${wanted} is in use, using ${port} instead.`);
   const token = randomBytes(32).toString("base64url");
+  // Other users can read a browser's command line, so that URL holds a code that works once, not the token.
+  const once = open ? randomBytes(32).toString("base64url") : "";
   const server = spawn(process.execPath, [join(APP, "server.mjs")], {
     cwd: APP,
-    env: { ...env, PORT: String(port), SABER_DASHBOARD_TOKEN: token, SABER_DASHBOARD_SCOPE: JSON.stringify(scope) },
+    env: { ...env, PORT: String(port), SABER_DASHBOARD_TOKEN: token, SABER_DASHBOARD_ONCE: once, SABER_DASHBOARD_SCOPE: JSON.stringify(scope) },
     stdio: ["ignore", "inherit", "inherit", "ipc"],
   });
   let stopped = false;
@@ -78,7 +93,11 @@ export async function dashboard(wanted: number, dir = "."): Promise<number> {
     server.kill();
   };
   process.once("SIGINT", stop).once("SIGTERM", stop);
-  server.once("message", () => console.log(`Dashboard: http://127.0.0.1:${port}/?token=${token}\nPress Ctrl+C to stop.`));
+  server.once("message", () => {
+    const url = `http://127.0.0.1:${port}${page}`;
+    console.log(`Dashboard: ${url}?token=${token}\nPress Ctrl+C to stop.`);
+    if (open) openBrowser(`${url}?token=${once}`);
+  });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.once("exit", (code) => {

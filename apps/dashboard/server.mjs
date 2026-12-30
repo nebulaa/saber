@@ -6,6 +6,9 @@ import next from "next";
 const port = Number(process.env.PORT);
 const token = process.env.SABER_DASHBOARD_TOKEN ?? "";
 delete process.env.SABER_DASHBOARD_TOKEN;
+// Stands in for the token in the first URL that presents it, then stops working.
+let once = process.env.SABER_DASHBOARD_ONCE ?? "";
+delete process.env.SABER_DASHBOARD_ONCE;
 if (!Number.isInteger(port) || port < 1 || port > 65535 || token.length < 32) {
   console.error("start the dashboard with: saber dashboard");
   process.exit(1);
@@ -16,6 +19,11 @@ const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 const cookie = `saber_token_${port}`;
 const digest = (s) => createHash("sha256").update(s).digest();
 const valid = (s) => timingSafeEqual(digest(s), digest(token));
+const spend = (s) => {
+  if (once.length < 32 || !timingSafeEqual(digest(s), digest(once))) return false;
+  once = "";
+  return true;
+};
 const hasCookie = (header = "") => header.split(";").some((c) => {
   const [name, value = ""] = c.trim().split("=");
   return name === cookie && valid(value);
@@ -51,7 +59,7 @@ const server = createServer((req, res) => {
   const url = new URL(`http://${host}${req.url}`);
   const offered = url.searchParams.get("token");
   if (offered !== null) {
-    if (!valid(offered)) return refuse(res, 401, "bad token");
+    if (!valid(offered) && !spend(offered)) return refuse(res, 401, "bad token");
     url.searchParams.delete("token");
     res.writeHead(303, {
       "set-cookie": `${cookie}=${token}; Path=/; HttpOnly; SameSite=Strict`,
