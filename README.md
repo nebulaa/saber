@@ -161,6 +161,13 @@ done
 
 Then ask: *"Scan this repository with Saber and tell me what was not covered."* Or, as a step in a release loop: *"Run the tests, then `/saber-release`; do not tag unless both pass."*
 
+An unattended run needs permission for the commands the loop uses, including your tests. In Claude Code, for example:
+
+```sh
+claude -p "/saber-release . You may change code." \
+  --permission-mode acceptEdits --allowedTools "Bash(saber:*)" "Bash(npm test)"
+```
+
 The skill tells the agent not to accept, baseline or suppress findings to get a pass, but an agent can ignore instructions. Where a release must not ship on a failure, also run `saber scan . --scan-only` as its own step and check the exit code.
 
 ## What leaves your machine

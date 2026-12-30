@@ -10,17 +10,19 @@ A loop that ends in one verdict: **pass**, **fail** or **incomplete**. The scan 
 ## Before the first scan
 
 - Target: the directory being released, unless the user names others. Each image or live system is a separate target with its own gate.
-- Threshold: `--fail-on high`, unless the user or the project sets another. Use the same options on every scan in the loop.
+- Threshold: `--fail-on high`. Medium and below never stop a release: list them in the report and leave them unfixed. Use `--fail-on critical` only if the user or the project asks, and never a level below `high`. Use the same options on every scan in the loop.
+- Known-exploited and known-malicious packages fail at any severity. They are in `failing`, so treat them like the rest.
 - `saber doctor` must show no failure for a scanner the target needs.
 
 ## Gate
 
-1. Scan, writing the results to a new file outside the target:
+1. Scan:
 
    ```sh
-   results="$(mktemp)"
-   saber scan <target> --scan-only --json > "$results"; echo "exit $?"
+   saber scan <target> --scan-only --json
    ```
+
+   Run it as that one command, with no redirect, pipe or chaining: an unattended session that allows `saber` commands can then run it. If the output is cut off, read the full copy your harness saved. Without one, run it again redirected to a new file outside the target. If neither works, the exit code still decides: 2 is **fail**, 4 is **incomplete**; say that the list of failing findings is partial.
 
 2. Read the exit code together with `failing` (fingerprints into `findings`), and `run.tools` and `run.plan.uncovered` (coverage):
 
@@ -30,7 +32,7 @@ A loop that ends in one verdict: **pass**, **fail** or **incomplete**. The scan 
    | 2 | listed | fix |
    | 4 | listed | fix; the verdict cannot be pass until coverage is complete |
    | 4 | empty | **incomplete** |
-   | 1 | | **incomplete**: report the error; the results file is not this scan |
+   | 1 | | **incomplete**: report the error; there are no results |
 
 3. Fix, only if the user or the loop's instructions allow changing code: fix the cause of each failing finding in the working tree (upgrade the package, change the code), run the project's tests, and go back to step 1. Otherwise the verdict is **fail**.
 
@@ -56,6 +58,8 @@ End with:
 
 - the verdict, the target, the commit (and whether the tree has uncommitted changes), the run id and the threshold
 - what you fixed, and what still fails
+- if you changed code, whether the tests ran; when they did not, say so next to the verdict
+- a count by severity of the findings that did not block
 - every tool that did not run and every `uncovered` line: these areas are unchecked, not clean
 
 On a pass, say that it covers this target and these tools only.
