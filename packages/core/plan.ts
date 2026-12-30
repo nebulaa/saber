@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { posix } from "node:path";
 import type { Lock } from "./lock.ts";
 import { inScope } from "./target.ts";
 import { SCOPE_NOTES, type Fingerprint, type Plan, type PlanStep, type ToolAdapter, type ToolContext } from "./types.ts";
@@ -14,6 +15,25 @@ function forbidden(t: ToolAdapter, ctx: ToolContext): string | undefined {
   if (!scope) return "needs a scope file (--scope)";
   if (!inScope(ref, scope)) return "target is not in the scope file";
   if (level === "intrusive" && !scope.intrusive) return "scope file does not allow intrusive tests";
+}
+
+/** The files that pin what each manifest declares. */
+const LOCKS: Record<string, RegExp> = {
+  "package.json": /^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/,
+  "pyproject.toml": /^(poetry\.lock|uv\.lock|Pipfile\.lock|requirements.*\.txt)$/,
+  Gemfile: /^Gemfile\.lock$/,
+  "Cargo.toml": /^Cargo\.lock$/,
+  "composer.json": /^composer\.lock$/,
+};
+
+/** Whether a lockfile sits beside the manifest, or above it as a workspace's does. */
+function locked(manifest: string, lockfiles: string[]): boolean {
+  const name = posix.basename(manifest);
+  const dir = posix.dirname(manifest);
+  return lockfiles.some((l) => {
+    const above = posix.dirname(l);
+    return LOCKS[name]?.test(posix.basename(l)) && (above === "." || dir === above || dir.startsWith(`${above}/`));
+  });
 }
 
 /** Pure: the same target, lock and options always give the same plan. No LLM involved. */
@@ -32,8 +52,8 @@ export function makePlan(tools: ToolAdapter[], ctx: ToolContext & { fingerprint:
 
   const uncovered: string[] = [];
   if (kind === "source") {
-    if (fp.unlocked?.length && !fp.manifests.length)
-      uncovered.push(`dependencies declared without a lockfile: ${fp.unlocked.join(", ")}`);
+    const unlocked = (fp.unlocked ?? []).filter((m) => !locked(m, fp.manifests));
+    if (unlocked.length) uncovered.push(`dependencies declared without a lockfile: ${unlocked.join(", ")}`);
     uncovered.push(SCOPE_NOTES.targets);
   }
   if (kind === "k8s") uncovered.push(SCOPE_NOTES.hosts);

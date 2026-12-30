@@ -13,7 +13,7 @@
     <a href="#what-it-scans">Targets</a> ·
     <a href="#how-it-works">How it works</a> ·
     <a href="docs/BENCHMARK.md">Benchmark</a> ·
-    <a href="#agent-skill">Agent skill</a>
+    <a href="#agent-skills">Agent skills</a>
   </p>
   <img src="assets/dashboard.png" alt="Saber's dashboard for a demo app: what to fix, sorted into packages to upgrade, code to change and pipelines to harden" width="900" />
 </div>
@@ -143,16 +143,35 @@ claude mcp add saber -- saber mcp --target "$PWD"
 
 The app sends what it reads to its model. Setup for other apps and the security limits are in [`docs/MCP.md`](docs/MCP.md).
 
-## Agent skill
+## Agent skills
 
-[`skills/saber/SKILL.md`](skills/saber/SKILL.md) lets your coding agent drive the CLI.
+Two skills let your coding agent drive the CLI:
+
+| Skill | Use |
+|---|---|
+| [`saber`](skills/saber/SKILL.md) | scan a target, then triage or fix when you ask |
+| [`saber-release`](skills/saber-release/SKILL.md) | pre-release gate: scan, fix, rescan, and end in pass, fail or incomplete |
 
 ```sh
-ln -s "$PWD/skills/saber" ~/.claude/skills/saber   # Claude Code, OpenCode
-ln -s "$PWD/skills/saber" ~/.agents/skills/saber   # Codex, OpenCode
+for s in saber saber-release; do
+  ln -s "$PWD/skills/$s" ~/.claude/skills/$s   # Claude Code, OpenCode
+  ln -s "$PWD/skills/$s" ~/.agents/skills/$s   # Codex, OpenCode
+done
 ```
 
-Then ask: *"Scan this repository with Saber and tell me what was not covered."*
+Then ask: *"Scan this repository with Saber and tell me what was not covered."* Or, as a step in a release loop: *"Run the tests, then `/saber-release`; do not tag unless both pass."*
+
+An unattended run needs permission for the commands the loop uses, including your tests. In Claude Code, for example:
+
+```sh
+claude -p "/saber-release . You may change code." \
+  --permission-mode acceptEdits \
+  --allowedTools "Bash(saber scan:*)" "Bash(saber doctor)" "Bash(npm test)"
+```
+
+Do not allow `Bash(saber:*)`: it includes `saber accept` and `saber baseline`, which make later scans pass. Upgrading dependencies also needs your package manager, such as `Bash(npm install --ignore-scripts:*)`.
+
+The skill tells the agent not to accept, baseline or suppress findings to get a pass, but an agent can ignore instructions. Where a release must not ship on a failure, also run `saber scan . --scan-only` as its own step in CI, out of the agent's reach, and check the exit code.
 
 ## What leaves your machine
 

@@ -3,6 +3,7 @@ import type { TargetKind } from "../core/types.ts";
 
 export interface AfterOptions {
   json?: boolean;
+  failing?: boolean;
   offline?: boolean;
   baseline?: string;
   "new-only"?: boolean;
@@ -16,7 +17,7 @@ export const interactive = () => !!process.stdin.isTTY && !!process.stdout.isTTY
 /** What `saber scan` goes on to do once the results are stored. */
 export function afterScan(opt: AfterOptions, kind: TargetKind, watched: boolean): { triage: boolean; dashboard: boolean } {
   // With a baseline, the scan is a gate: its caller is waiting for the exit code.
-  const follow = watched && !opt.json && !opt["scan-only"] && !opt["new-only"] && !opt.baseline;
+  const follow = watched && !opt.json && !opt.failing && !opt["scan-only"] && !opt["new-only"] && !opt.baseline;
   // Triage reads the code around a finding, which only a source target has.
   return { triage: follow && kind === "source" && !opt["no-llm"] && !opt.offline, dashboard: follow };
 }
