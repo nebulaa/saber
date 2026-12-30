@@ -92,7 +92,15 @@ test("a pom.xml turns off dependency resolution, which would contact URLs it nam
 test("redaction stays fast on a crafted line", () => {
   const started = Date.now();
   redact(["token".repeat(200_000), "eyJ".repeat(200_000)], new Set());
-  assert.ok(Date.now() - started < 5000);
+  assert.ok(Date.now() - started < 1000);
+});
+
+test("a JWT is redacted wherever it starts and however long it is", () => {
+  const part = "a1B2".repeat(5);
+  const jwt = `eyJ${part}.eyJ${part}.${part}`;
+  const long = `eyJ${part}.${"x".repeat(9000)}.${part}`;
+  const npm = `npm_eyJ${"b".repeat(33)}`;
+  assert.deepEqual(redact([`id_${jwt};`, `eyJ.${jwt}`, long, `${npm}${jwt}`], new Set()), ["id_[REDACTED];", "eyJ.[REDACTED]", "[REDACTED]", "[REDACTED][REDACTED]"]);
 });
 
 test("a proposed edit cannot hide code behind a carriage return", () => {
