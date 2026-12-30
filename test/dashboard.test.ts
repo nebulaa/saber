@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { coverage, toWork } from "../apps/dashboard/lib/actions.ts";
 import { assessed, latestRun, type Assessed } from "../apps/dashboard/lib/db.ts";
-import { scopeOf } from "../packages/cli/dashboard.ts";
+import { freePort, scopeOf } from "../packages/cli/dashboard.ts";
 import { openStore } from "../packages/core/store.ts";
 import { SCOPE_NOTES, type Finding, type Plan } from "../packages/core/types.ts";
 
@@ -25,6 +26,19 @@ test("the scope is the directory and its parents up to the repository root", () 
   assert.deepEqual(scopeOf(inner), [inner], "outside a repository, only the directory itself");
   mkdirSync(join(top, "repo/.git"));
   assert.deepEqual(scopeOf(inner), [inner, join(top, "repo/src"), join(top, "repo")]);
+});
+
+test("a port in use is skipped for a later free one", async () => {
+  const busy = createServer();
+  await new Promise<void>((done) => busy.listen(0, "127.0.0.1", done));
+  const { port } = busy.address() as AddressInfo;
+  try {
+    // At the very top of the range there may be no later port to move to.
+    if (port < 65535) assert.ok((await freePort(port)) > port);
+  } finally {
+    await new Promise((done) => busy.close(done));
+  }
+  assert.equal(await freePort(port), port);
 });
 
 test("only the scoped target's latest run is chosen, nearest directory first", () => {
