@@ -29,7 +29,6 @@ Status on 2026-12-26. Published at https://github.com/nebulaa/saber.
 - [x] Saber scans itself with nothing at high or above
 - [x] Benchmark not worse than `docs/BENCHMARK.md`
 - [x] LICENSE, SECURITY.md, CONTRIBUTING.md, third-party licences
-- [x] CI workflow passing on GitHub
 
 ## Still open
 - `saber fix --pr` on a real project
