@@ -65,6 +65,7 @@ saber doctor                     check what can run here
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
   --scan-only            scan: stop after the results, without triage or the dashboard
   --failing              scan: print compact JSON of only the findings that fail, and coverage
+                         (instead of --json)
   --no-pr                fix: keep the fix in the clone, without offering a pull request
   --pr                   fix: exit 1 if a pull request cannot be opened
   --no-llm               scan: skip triage; fix: only what needs no model
@@ -258,8 +259,8 @@ async function main(): Promise<number> {
       const verdict = gate(result.findings, {
         failOn: level(opt["fail-on"]), decisions: store.decisions(run.target), baseline: baseline && new Set(baseline.fingerprints),
       });
-      // Not through `out`, which would rewrite characters inside JSON strings.
-      if (opt.failing) console.log(toFailing(run.id, result.findings, verdict.failing, run.tools, run.plan.uncovered));
+      // Through `out`: its escapes are valid inside JSON strings, and keep the target's control characters off the terminal.
+      if (opt.failing) out(toFailing(run.id, result.findings, verdict, store.decisions(run.target), run.tools, run.plan.uncovered));
       else if (opt.json) out(JSON.stringify({ run, findings: result.findings, failing: verdict.failing.map((f) => f.fingerprint) }, null, 2));
       else if (baseline) {
         out(`New since the baseline of ${baseline.createdAt.slice(0, 10)} (known-exploited and malicious packages always count):`);

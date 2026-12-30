@@ -165,10 +165,13 @@ An unattended run needs permission for the commands the loop uses, including you
 
 ```sh
 claude -p "/saber-release . You may change code." \
-  --permission-mode acceptEdits --allowedTools "Bash(saber:*)" "Bash(npm test)"
+  --permission-mode acceptEdits \
+  --allowedTools "Bash(saber scan:*)" "Bash(saber doctor)" "Bash(npm test)"
 ```
 
-The skill tells the agent not to accept, baseline or suppress findings to get a pass, but an agent can ignore instructions. `saber scan . --scan-only --failing` prints only the findings that fail, a count of the rest and the coverage, which is what the release skill reads. Where a release must not ship on a failure, also run `saber scan . --scan-only` as its own step and check the exit code.
+Do not allow `Bash(saber:*)`: it includes `saber accept` and `saber baseline`, which make later scans pass. Upgrading dependencies also needs your package manager, such as `Bash(npm install --ignore-scripts:*)`.
+
+The skill tells the agent not to accept, baseline or suppress findings to get a pass, but an agent can ignore instructions. Where a release must not ship on a failure, also run `saber scan . --scan-only` as its own step in CI, out of the agent's reach, and check the exit code.
 
 ## What leaves your machine
 

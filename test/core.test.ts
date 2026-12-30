@@ -48,6 +48,9 @@ test("offline skips network tools instead of dropping them", () => {
 test("unpinned dependencies are reported as not covered", () => {
   const plan = planFor(project({ "package.json": "{}" }));
   assert.match(plan.uncovered.join(), /without a lockfile/);
+  // A lockfile covers its own ecosystem, beside or below it, and nothing else.
+  const mixed = planFor(project({ "web/package-lock.json": "{}", "web/ui/package.json": "{}", "api/package.json": "{}", "requirements.txt": "" }));
+  assert.match(mixed.uncovered.join(), /without a lockfile: api\/package\.json(,|$)/);
 });
 
 test("scanner config in the target is left out of the snapshot and reported", () => {
