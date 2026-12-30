@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { ROOT } from "../core/lock.ts";
 
@@ -31,9 +32,25 @@ export function scopeOf(dir: string): string[] {
   return chain;
 }
 
+const PORTS_TRIED = 20;
+
+/** The first port from `first` upwards that nothing is listening on. */
+export async function freePort(first: number): Promise<number> {
+  const last = Math.min(first + PORTS_TRIED - 1, 65535);
+  for (let port = first; port <= last; port++) {
+    const free = await new Promise<boolean>((resolve, reject) => {
+      const probe = createServer();
+      probe.once("error", (e: NodeJS.ErrnoException) => (e.code === "EADDRINUSE" ? resolve(false) : reject(e)));
+      probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+    });
+    if (free) return port;
+  }
+  throw new Error(`ports ${first} to ${last} are all in use; choose another with --port`);
+}
+
 /** Serves the read-only dashboard on 127.0.0.1 until interrupted. It opens on the latest scan of `dir`. */
-export async function dashboard(port: number, dir = "."): Promise<number> {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid port: ${port}`);
+export async function dashboard(wanted: number, dir = "."): Promise<number> {
+  if (!Number.isInteger(wanted) || wanted < 1 || wanted > 65535) throw new Error(`invalid port: ${wanted}`);
   const scope = scopeOf(dir);
   const next = join(APP, "node_modules/next/dist/bin/next");
   if (!existsSync(next)) {
@@ -47,6 +64,8 @@ export async function dashboard(port: number, dir = "."): Promise<number> {
     if (build.status !== 0) return 1;
   }
 
+  const port = await freePort(wanted);
+  if (port !== wanted) console.error(`Port ${wanted} is in use, using ${port} instead.`);
   const token = randomBytes(32).toString("base64url");
   const server = spawn(process.execPath, [join(APP, "server.mjs")], {
     cwd: APP,

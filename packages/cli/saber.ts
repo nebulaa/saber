@@ -60,7 +60,7 @@ saber doctor                     check what can run here
   --fail-on <level>      exit 2 at this level and above (default: high)
   --limit <n>            triage at most n findings, review n file chunks (default: 25)
   --no-llm               fix only what needs no model
-  --port <n>             dashboard port (default: 4411)
+  --port <n>             dashboard port, or the next free one (default: 4411)
   --target <t>           mcp: a directory or target whose results are shared; repeatable
   --all                  mcp: share the results of every target
   --model <id>           OpenCode model (default: claude-agent/sonnet)
