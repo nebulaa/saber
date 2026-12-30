@@ -41,7 +41,7 @@ saber fix                   # fixes in a separate clone, then raises a draft pul
 
 `./install.sh --skip-tools` leaves the scanners out; `saber tools pull` gets them later.
 
-At a terminal, `saber scan` goes on to triage source findings, which sends code to your model, and then opens the dashboard until you press Ctrl+C. `--no-llm` or `--offline` skips triage, and `--scan-only` skips both. Scripts, CI jobs, `--json` and baseline scans only scan.
+At a terminal, `saber scan` goes on to triage source findings, which sends code to your model, and then opens the dashboard until you press Ctrl+C. `--no-llm` or `--offline` skips triage, and `--scan-only` skips both. Scripts, `--json` and baseline scans only scan.
 
 `saber fix` raises its pull request with the [GitHub CLI](https://cli.github.com), against the branch you scanned if it is on `origin`, or else the default branch. The scanned commit has to be on `origin` already. Without a terminal, with `--no-pr` or with `--offline`, the fix stays on a branch in the clone and Saber prints the `git fetch` command for it.
 
@@ -110,11 +110,9 @@ flowchart LR
 
 Exit codes: `0` clean, `1` error, `2` findings at or above `--fail-on`, `4` incomplete coverage.
 
-## Gate pull requests
+## Only new findings
 
-[`action.yml`](action.yml) scans the base and head of a pull request and fails only on new findings. The baseline comes from the base commit, so the change under test cannot supply it. Setup is in [`docs/CI.md`](docs/CI.md).
-
-Locally, `saber baseline` then `saber scan ./app --new-only` does the same. Known-exploited and known-malicious packages fail even when they are in the baseline or below `--fail-on`; only `saber accept` excuses them. If the known-exploited list cannot be loaded or is over a week old, a scan with dependency findings reports incomplete coverage.
+`saber baseline` then `saber scan ./app --new-only` fails only on findings that are not in the baseline. Known-exploited and known-malicious packages fail even when they are in the baseline or below `--fail-on`; only `saber accept` excuses them. If the known-exploited list cannot be loaded or is over a week old, a scan with dependency findings reports incomplete coverage.
 
 ## Evidence for audits and customers
 
@@ -171,7 +169,7 @@ claude -p "/saber-release . You may change code." \
 
 Do not allow `Bash(saber:*)`: it includes `saber accept` and `saber baseline`, which make later scans pass. Upgrading dependencies also needs your package manager, such as `Bash(npm install --ignore-scripts:*)`.
 
-The skill tells the agent not to accept, baseline or suppress findings to get a pass, but an agent can ignore instructions. Where a release must not ship on a failure, also run `saber scan . --scan-only` as its own step in CI, out of the agent's reach, and check the exit code.
+The skill tells the agent not to accept, baseline or suppress findings to get a pass, but an agent can ignore instructions. Where a release must not ship on a failure, also run `saber scan . --scan-only` yourself, outside the agent, and check the exit code.
 
 ## What leaves your machine
 
